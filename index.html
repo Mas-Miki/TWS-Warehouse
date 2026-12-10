@@ -426,6 +426,7 @@
   const SUPABASE_URL = 'https://akecspivuysgkchntzbo.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_tEF72TRVgj3-a32GS6OTyw_cuSYChoa';
   const BUCKET_NAME = 'warehouse-photos';
+  const DRIVE_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbyVKEkMvK5XP0gRbaWW-LJOeX9XFxiE5KK4vO6gKOaAAVFnrU85s88J7N_g9rGarrfH/exec';
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   document.getElementById('in-tanggal').valueAsDate = new Date();
@@ -502,9 +503,43 @@
     });
   }
 
-  async function uploadPhoto(file, folderName) {
-    if (!file) return null;
-    const compressedBlob = await compressImage(file);
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function syncIncomingToDrive(tanggal, supplier, sjBlob, itemsWithBlobs) {
+    if (!DRIVE_WEBHOOK_URL) return false;
+    const sjBase64 = sjBlob ? await blobToBase64(sjBlob) : null;
+    const driveItems = await Promise.all(
+      itemsWithBlobs.map(async item => ({
+        nama_barang: item.nama_barang,
+        qty: item.qty,
+        foto_base64: item.compressedBlob ? await blobToBase64(item.compressedBlob) : null
+      }))
+    );
+
+    await fetch(DRIVE_WEBHOOK_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        tanggal,
+        supplier,
+        surat_jalan_base64: sjBase64,
+        items: driveItems
+      })
+    });
+    return true;
+  }
+
+  async function uploadPhoto(file, folderName, preCompressedBlob = null) {
+    if (!file && !preCompressedBlob) return null;
+    const compressedBlob = preCompressedBlob || await compressImage(file);
     const filePath = `${folderName}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
     const { error: uploadError } = await db.storage
       .from(BUCKET_NAME)
@@ -737,26 +772,39 @@ Abaikan baris kosong di tabel barang dan baris TOTAL.`;
     }
 
     statusEl.style.color = '#60a5fa';
-    statusEl.textContent = 'Mengupload foto & menyimpan data...';
+    statusEl.textContent = 'Mengompres foto, menyimpan ke database & mengirim ke Google Drive...';
 
     try {
-      const fotoSuratJalanUrl = await uploadPhoto(sjFile, 'inbound/surat-jalan');
-      const payload = await Promise.all(
+      const sjBlob = sjFile ? await compressImage(sjFile) : null;
+      const itemsWithBlobs = await Promise.all(
         items.map(async item => ({
+          ...item,
+          compressedBlob: item.fotoFile ? await compressImage(item.fotoFile) : null
+        }))
+      );
+
+      const fotoSuratJalanUrl = await uploadPhoto(sjFile, 'inbound/surat-jalan', sjBlob);
+      const payload = await Promise.all(
+        itemsWithBlobs.map(async item => ({
           tanggal,
           supplier,
           nama_barang: item.nama_barang,
           qty: item.qty,
           foto_surat_jalan: fotoSuratJalanUrl,
-          foto_url: await uploadPhoto(item.fotoFile, 'inbound/barang')
+          foto_url: await uploadPhoto(item.fotoFile, 'inbound/barang', item.compressedBlob)
         }))
       );
 
       const { error } = await db.from('inbound_items').insert(payload);
       if (error) throw error;
 
+      const syncedDrive = await syncIncomingToDrive(tanggal, supplier, sjBlob, itemsWithBlobs);
+
       statusEl.style.color = '#4ade80';
-      statusEl.textContent = `Berhasil menyimpan ${payload.length} item kedatangan!`;
+      statusEl.textContent = syncedDrive
+        ? `Berhasil menyimpan ${payload.length} item & sinkron ke Google Drive (INCOMING)!`
+        : `Berhasil menyimpan ${payload.length} item kedatangan!`;
+
       document.getElementById('in-supplier').value = '';
       document.getElementById('in-sj-foto').value = '';
       previewSingleImage(document.getElementById('in-sj-foto'), 'in-sj-preview');
