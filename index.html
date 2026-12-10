@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Warehouse Inbound & Outbound - TWS</title>
-  <!-- Library Supabase & SheetJS (Export Excel) -->
+  <title>Warehouse Inbound, Outbound & SPB - TWS</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
   <style>
@@ -18,6 +17,8 @@
       --text-muted: #94a3b8;
       --accent: #3b82f6;
       --accent-hover: #2563eb;
+      --purple: #8b5cf6;
+      --purple-hover: #7c3aed;
       --excel: #15803d;
       --excel-hover: #166534;
       --danger-bg: rgba(239, 68, 68, 0.15);
@@ -37,7 +38,7 @@
     }
 
     .container {
-      max-width: 820px;
+      max-width: 920px;
       margin: 0 auto;
       background: var(--bg-card);
       padding: 20px;
@@ -49,13 +50,14 @@
     /* Tabs */
     .tabs {
       display: flex;
-      gap: 8px;
+      gap: 6px;
       border-bottom: 1px solid var(--border);
       margin-bottom: 20px;
+      overflow-x: auto;
     }
 
     .tab-btn {
-      padding: 10px 16px;
+      padding: 10px 14px;
       border: none;
       background: none;
       font-weight: 600;
@@ -63,40 +65,30 @@
       color: var(--text-muted);
       border-bottom: 2px solid transparent;
       margin-bottom: -1px;
+      white-space: nowrap;
       transition: color 0.15s, border-color 0.15s;
     }
 
-    .tab-btn:hover {
-      color: var(--text-main);
-    }
-
-    .tab-btn.active {
-      color: #60a5fa;
-      border-bottom-color: #60a5fa;
-    }
-
-    .tab-content {
-      display: none;
-    }
-
-    .tab-content.active {
-      display: block;
-    }
+    .tab-btn:hover { color: var(--text-main); }
+    .tab-btn.active { color: #60a5fa; border-bottom-color: #60a5fa; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
 
     /* Forms */
-    .form-group {
-      margin-bottom: 14px;
-    }
+    .form-group { margin-bottom: 14px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
 
     label {
       display: block;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 600;
-      margin-bottom: 6px;
+      margin-bottom: 5px;
       color: #cbd5e1;
     }
 
     input[type="text"],
+    input[type="password"],
     input[type="date"],
     input[type="number"],
     input[type="file"] {
@@ -106,31 +98,15 @@
       color: var(--text-main);
       border: 1px solid var(--border);
       border-radius: 6px;
-      font-size: 14px;
+      font-size: 13px;
       outline: none;
       transition: border-color 0.15s, background 0.15s;
     }
 
-    input[type="file"] {
-      padding: 7px 9px;
-      font-size: 12px;
-    }
-
-    input[type="text"]:focus,
-    input[type="date"]:focus,
-    input[type="number"]:focus,
-    input[type="file"]:focus {
-      border-color: var(--accent);
-      background: var(--bg-hover);
-    }
-
-    input::placeholder {
-      color: var(--text-muted);
-    }
-
-    input[type="date"] {
-      color-scheme: dark;
-    }
+    input[type="file"] { padding: 7px 9px; font-size: 12px; }
+    input:focus { border-color: var(--accent); background: var(--bg-hover); }
+    input::placeholder { color: var(--text-muted); }
+    input[type="date"] { color-scheme: dark; }
 
     .col-header {
       display: grid;
@@ -140,7 +116,6 @@
       font-weight: 600;
       color: var(--text-muted);
       margin-bottom: 6px;
-      padding-right: 4px;
     }
 
     .item-row {
@@ -155,28 +130,40 @@
       border: 1px solid rgba(51, 65, 85, 0.6);
     }
 
-    .row-preview {
-      grid-column: 1 / -1;
-      display: none;
-      margin-top: 2px;
+    .spb-row {
+      display: grid;
+      grid-template-columns: 2fr 0.7fr 0.6fr 0.6fr 0.9fr 1fr 36px;
+      gap: 6px;
+      margin-bottom: 8px;
+      align-items: center;
+      background: rgba(15, 23, 42, 0.5);
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(51, 65, 85, 0.6);
     }
 
-    .row-preview img {
-      max-height: 90px;
-      border-radius: 5px;
-      border: 1px solid var(--border);
+    .spb-col-header {
+      display: grid;
+      grid-template-columns: 2fr 0.7fr 0.6fr 0.6fr 0.9fr 1fr 36px;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
     }
 
-    .preview-box {
-      margin-top: 8px;
-      display: none;
-    }
+    .row-preview { grid-column: 1 / -1; display: none; margin-top: 2px; }
+    .row-preview img { max-height: 90px; border-radius: 5px; border: 1px solid var(--border); }
 
-    .preview-box img {
-      max-height: 150px;
-      max-width: 100%;
-      border-radius: 6px;
-      border: 1px solid var(--border);
+    .preview-box { margin-top: 8px; display: none; }
+    .preview-box img { max-height: 220px; max-width: 100%; border-radius: 6px; border: 1px solid var(--border); }
+
+    .scan-box {
+      background: rgba(139, 92, 246, 0.08);
+      border: 1px dashed rgba(139, 92, 246, 0.5);
+      padding: 14px;
+      border-radius: 8px;
+      margin-bottom: 16px;
     }
 
     /* Buttons */
@@ -186,32 +173,24 @@
       border-radius: 6px;
       font-weight: 600;
       cursor: pointer;
-      font-size: 14px;
+      font-size: 13px;
       transition: background 0.15s, opacity 0.15s;
     }
 
-    .btn-primary {
-      background: var(--accent);
-      color: #fff;
-      width: 100%;
-      margin-top: 10px;
-    }
+    .btn-primary { background: var(--accent); color: #fff; width: 100%; margin-top: 10px; font-size: 14px; }
+    .btn-primary:hover { background: var(--accent-hover); }
 
-    .btn-primary:hover {
-      background: var(--accent-hover);
-    }
+    .btn-ai { background: var(--purple); color: #fff; margin-top: 8px; width: 100%; }
+    .btn-ai:hover { background: var(--purple-hover); }
 
     .btn-secondary {
       background: var(--bg-input);
       color: var(--text-main);
       border: 1px solid var(--border);
-      font-size: 13px;
+      font-size: 12px;
       padding: 7px 12px;
     }
-
-    .btn-secondary:hover {
-      background: var(--bg-hover);
-    }
+    .btn-secondary:hover { background: var(--bg-hover); }
 
     .btn-danger {
       background: var(--danger-bg);
@@ -220,20 +199,10 @@
       padding: 8px;
       text-align: center;
     }
+    .btn-danger:hover { background: rgba(239, 68, 68, 0.25); }
 
-    .btn-danger:hover {
-      background: rgba(239, 68, 68, 0.25);
-    }
-
-    .btn-excel {
-      background: var(--excel);
-      color: #fff;
-      font-size: 13px;
-    }
-
-    .btn-excel:hover {
-      background: var(--excel-hover);
-    }
+    .btn-excel { background: var(--excel); color: #fff; font-size: 12px; }
+    .btn-excel:hover { background: var(--excel-hover); }
 
     .header-action {
       display: flex;
@@ -244,34 +213,18 @@
       flex-wrap: wrap;
     }
 
-    h2 {
-      margin: 0;
-      font-size: 18px;
-      color: var(--text-main);
-    }
+    h2 { margin: 0; font-size: 18px; color: var(--text-main); }
+    .status { margin-top: 12px; font-size: 13px; text-align: center; font-weight: 600; min-height: 20px; }
 
-    .status {
-      margin-top: 12px;
-      font-size: 13px;
-      text-align: center;
-      font-weight: 600;
-      min-height: 20px;
-    }
-
-    @media (max-width: 600px) {
-      .col-header {
-        display: none;
-      }
-      .item-row {
-        grid-template-columns: 1fr 82px 36px;
-      }
-      .item-row .item-photo {
-        grid-column: 1 / 3;
-      }
-      .item-row .btn-danger {
-        grid-column: 3;
-        grid-row: 1;
-      }
+    @media (max-width: 720px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .col-header, .spb-col-header { display: none; }
+      .item-row { grid-template-columns: 1fr 82px 36px; }
+      .item-row .item-photo { grid-column: 1 / 3; }
+      .item-row .btn-danger { grid-column: 3; grid-row: 1; }
+      .spb-row { grid-template-columns: 1fr 1fr; }
+      .spb-row .spb-nama { grid-column: 1 / -1; }
+      .spb-row .btn-danger { grid-column: 1 / -1; }
     }
   </style>
 </head>
@@ -281,6 +234,7 @@
   <div class="tabs">
     <button class="tab-btn active" onclick="switchTab('inbound', this)">📥 Kedatangan Barang</button>
     <button class="tab-btn" onclick="switchTab('outbound', this)">📤 Output Barang</button>
+    <button class="tab-btn" onclick="switchTab('spb', this)">📄 Auto-Record SPB</button>
   </div>
 
   <!-- TAB 1: KEDATANGAN BARANG -->
@@ -360,25 +314,113 @@
     <button type="button" class="btn btn-primary" onclick="submitOutbound()">Simpan Output Barang</button>
     <div id="out-status" class="status"></div>
   </div>
+
+  <!-- TAB 3: AUTO-RECORD SPB -->
+  <div id="spb" class="tab-content">
+    <div class="header-action">
+      <h2>Auto-Record SPB (dari Gambar WA)</h2>
+      <button class="btn btn-excel" onclick="exportExcel('spb_items', 'Rekap_SPB')">⬇ Download Excel SPB</button>
+    </div>
+
+    <div class="scan-box">
+      <div class="form-group">
+        <label>Gemini API Key (Disimpan di browser ini saja untuk baca gambar SPB)</label>
+        <input type="password" id="gemini-key" placeholder="Paste API key AIza... dari Google AI Studio" onchange="saveGeminiKey()">
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label>Upload Screenshot / Foto SPB dari WhatsApp</label>
+        <input type="file" id="spb-foto" accept="image/*" onchange="previewSingleImage(this, 'spb-preview')">
+        <div id="spb-preview" class="preview-box"><img></div>
+        <button type="button" class="btn btn-ai" onclick="scanSpbWithAI()">✨ Auto-Baca Isi Gambar SPB</button>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="form-group">
+        <label>No SPB</label>
+        <input type="text" id="spb-no" placeholder="10191-SPB-2026-003">
+      </div>
+      <div class="form-group">
+        <label>Hari, Tanggal</label>
+        <input type="text" id="spb-tanggal" placeholder="Tuesday, 08 December 2026">
+      </div>
+      <div class="form-group">
+        <label>REV</label>
+        <input type="text" id="spb-rev" placeholder="0">
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="form-group">
+        <label>Proyek</label>
+        <input type="text" id="spb-proyek" placeholder="EX105/3 Salatiga">
+      </div>
+      <div class="form-group">
+        <label>No. Project</label>
+        <input type="text" id="spb-no-project" placeholder="10191">
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="form-group">
+        <label>Kepada Yth</label>
+        <input type="text" id="spb-kepada" placeholder="Ibu Yuni / Purchasing">
+      </div>
+      <div class="form-group">
+        <label>Request By</label>
+        <input type="text" id="spb-request" placeholder="M YUSUP">
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="form-group">
+        <label>Alamat Pengiriman</label>
+        <input type="text" id="spb-alamat" placeholder="Workshop PT Tiger water solutions (WS3)">
+      </div>
+      <div class="form-group">
+        <label>Status TTD / Approval</label>
+        <input type="text" id="spb-ttd" placeholder="Prepared & Checked (Menunggu Director)">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Daftar Permintaan Bahan / Material</label>
+      <div class="spb-col-header">
+        <span>Jenis Barang / Spesifikasi</span>
+        <span>Dimensi</span>
+        <span>Satuan</span>
+        <span>Qty</span>
+        <span>Target Datang</span>
+        <span>Keterangan</span>
+        <span></span>
+      </div>
+      <div id="spb-items-container"></div>
+      <button type="button" class="btn btn-secondary" onclick="addSpbRow()">+ Tambah Baris SPB</button>
+    </div>
+
+    <button type="button" class="btn btn-primary" onclick="submitSpb()">Simpan Rekap SPB</button>
+    <div id="spb-status" class="status"></div>
+  </div>
 </div>
 
 <script>
-  // ==========================================
-  // 1. KONFIGURASI SUPABASE
-  // ==========================================
   const SUPABASE_URL = 'https://akecspivuysgkchntzbo.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_tEF72TRVgj3-a32GS6OTyw_cuSYChoa';
   const BUCKET_NAME = 'warehouse-photos';
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-  // Set tanggal hari ini otomatis saat halaman dibuka
   document.getElementById('in-tanggal').valueAsDate = new Date();
+  document.getElementById('gemini-key').value = localStorage.getItem('tws_gemini_key') || '';
 
-  // Tambah 1 baris kosong di masing-masing form saat awal load
   addItemRow('in-items-container');
   addItemRow('out-items-container');
+  addSpbRow();
 
-  // Fungsi pindah tab
+  function saveGeminiKey() {
+    const val = document.getElementById('gemini-key').value.trim();
+    localStorage.setItem('tws_gemini_key', val);
+  }
+
   function switchTab(tabId, btnEl) {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
@@ -386,49 +428,28 @@
     document.getElementById(tabId).classList.add('active');
   }
 
-  // Preview foto surat jalan
   function previewSingleImage(inputEl, previewId) {
     const box = document.getElementById(previewId);
     const img = box.querySelector('img');
     const file = inputEl.files[0];
-
-    if (!file) {
-      box.style.display = 'none';
-      img.src = '';
-      return;
-    }
-
+    if (!file) { box.style.display = 'none'; img.src = ''; return; }
     const reader = new FileReader();
-    reader.onload = e => {
-      img.src = e.target.result;
-      box.style.display = 'block';
-    };
+    reader.onload = e => { img.src = e.target.result; box.style.display = 'block'; };
     reader.readAsDataURL(file);
   }
 
-  // Preview foto per baris barang
   function previewRowImage(inputEl) {
     const row = inputEl.closest('.item-row');
     const box = row.querySelector('.row-preview');
     const img = box.querySelector('img');
     const file = inputEl.files[0];
-
-    if (!file) {
-      box.style.display = 'none';
-      img.src = '';
-      return;
-    }
-
+    if (!file) { box.style.display = 'none'; img.src = ''; return; }
     const reader = new FileReader();
-    reader.onload = e => {
-      img.src = e.target.result;
-      box.style.display = 'block';
-    };
+    reader.onload = e => { img.src = e.target.result; box.style.display = 'block'; };
     reader.readAsDataURL(file);
   }
 
-  // Kompres gambar di browser sebelum upload ke Supabase Storage
-  function compressImage(file, maxWidth = 1024, quality = 0.7) {
+  function compressImage(file, maxWidth = 1280, quality = 0.8) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = event => {
@@ -438,10 +459,8 @@
           const canvas = document.createElement('canvas');
           canvas.width = Math.round(img.width * scale);
           canvas.height = Math.round(img.height * scale);
-
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
           canvas.toBlob(
             blob => blob ? resolve(blob) : reject(new Error('Gagal mengompres gambar.')),
             'image/jpeg',
@@ -456,23 +475,18 @@
     });
   }
 
-  // Upload foto ke Supabase Storage dan kembalikan public URL
   async function uploadPhoto(file, folderName) {
     if (!file) return null;
     const compressedBlob = await compressImage(file);
     const filePath = `${folderName}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
-
     const { error: uploadError } = await db.storage
       .from(BUCKET_NAME)
       .upload(filePath, compressedBlob, { contentType: 'image/jpeg' });
-
     if (uploadError) throw uploadError;
-
     const { data } = db.storage.from(BUCKET_NAME).getPublicUrl(filePath);
     return data.publicUrl;
   }
 
-  // Fungsi menambah baris: Nama Barang | Qty | Foto Barang
   function addItemRow(containerId) {
     const container = document.getElementById(containerId);
     const index = container.children.length + 1;
@@ -488,7 +502,182 @@
     container.appendChild(row);
   }
 
-  // Ambil array item beserta file foto masing-masing baris
+  function addSpbRow(item = {}) {
+    const container = document.getElementById('spb-items-container');
+    const row = document.createElement('div');
+    row.className = 'spb-row';
+    row.innerHTML = `
+      <input type="text" class="spb-nama" placeholder="Jenis Barang / Spesifikasi" value="${(item.jenis_barang || '').replace(/"/g, '&quot;')}">
+      <input type="text" class="spb-dimensi" placeholder="Dimensi" value="${(item.dimensi || '').replace(/"/g, '&quot;')}">
+      <input type="text" class="spb-satuan" placeholder="Satuan" value="${(item.satuan || '').replace(/"/g, '&quot;')}">
+      <input type="number" class="spb-qty" placeholder="Qty" step="any" value="${item.qty ?? ''}">
+      <input type="text" class="spb-target" placeholder="Target Datang" value="${(item.target_datang || '').replace(/"/g, '&quot;')}">
+      <input type="text" class="spb-ket" placeholder="Keterangan" value="${(item.keterangan || '').replace(/"/g, '&quot;')}">
+      <button type="button" class="btn btn-danger" onclick="this.parentElement.remove()" title="Hapus">✕</button>
+    `;
+    container.appendChild(row);
+  }
+
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // Baca gambar SPB otomatis menggunakan Gemini API
+  async function scanSpbWithAI() {
+    const apiKey = document.getElementById('gemini-key').value.trim();
+    const file = document.getElementById('spb-foto').files[0];
+    const statusEl = document.getElementById('spb-status');
+
+    if (!apiKey) {
+      statusEl.style.color = '#f87171';
+      statusEl.textContent = 'Masukkan Gemini API Key dulu di kotak ungu atas.';
+      return;
+    }
+    if (!file) {
+      statusEl.style.color = '#f87171';
+      statusEl.textContent = 'Pilih gambar screenshot SPB terlebih dahulu.';
+      return;
+    }
+
+    statusEl.style.color = '#a78bfa';
+    statusEl.textContent = 'AI sedang membaca seluruh tabel & header SPB...';
+
+    try {
+      const base64Data = await fileToBase64(file);
+      const prompt = `Ekstrak semua data dari dokumen Surat Permintaan Bahan / Material (SPB) pada gambar ini menjadi JSON murni tanpa markdown.
+Struktur JSON wajib:
+{
+  "no_spb": "",
+  "tanggal_spb": "",
+  "proyek": "",
+  "no_project": "",
+  "kepada_yth": "",
+  "request_by": "",
+  "alamat_pengiriman": "",
+  "rev": "",
+  "status_ttd": "ringkasan siapa saja yang sudah tanda tangan vs belum",
+  "items": [
+    {
+      "jenis_barang": "",
+      "dimensi": "",
+      "satuan": "",
+      "qty": 0,
+      "tonnase": "",
+      "target_datang": "",
+      "keterangan": ""
+    }
+  ]
+}
+Abaikan baris kosong di tabel barang dan baris TOTAL.`;
+
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: file.type || 'image/png', data: base64Data } }
+            ]
+          }],
+          generationConfig: { responseMimeType: "application/json" }
+        })
+      });
+
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error?.message || 'Gagal memanggil Gemini API');
+
+      const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const parsed = JSON.parse(rawText);
+
+      document.getElementById('spb-no').value = parsed.no_spb || '';
+      document.getElementById('spb-tanggal').value = parsed.tanggal_spb || '';
+      document.getElementById('spb-rev').value = parsed.rev || '';
+      document.getElementById('spb-proyek').value = parsed.proyek || '';
+      document.getElementById('spb-no-project').value = parsed.no_project || '';
+      document.getElementById('spb-kepada').value = parsed.kepada_yth || '';
+      document.getElementById('spb-request').value = parsed.request_by || '';
+      document.getElementById('spb-alamat').value = parsed.alamat_pengiriman || '';
+      document.getElementById('spb-ttd').value = parsed.status_ttd || '';
+
+      const container = document.getElementById('spb-items-container');
+      container.innerHTML = '';
+      if (Array.isArray(parsed.items) && parsed.items.length > 0) {
+        parsed.items.forEach(it => addSpbRow(it));
+      } else {
+        addSpbRow();
+      }
+
+      statusEl.style.color = '#4ade80';
+      statusEl.textContent = `Berhasil membaca ${parsed.items?.length || 0} baris barang dari gambar SPB! Cek dulu sebelum simpan.`;
+    } catch (err) {
+      statusEl.style.color = '#f87171';
+      statusEl.textContent = 'Error scan AI: ' + err.message;
+    }
+  }
+
+  async function submitSpb() {
+    const no_spb = document.getElementById('spb-no').value.trim();
+    const statusEl = document.getElementById('spb-status');
+    const fotoFile = document.getElementById('spb-foto').files[0] || null;
+
+    const rows = document.querySelectorAll('#spb-items-container .spb-row');
+    const items = [];
+    rows.forEach(r => {
+      const jenis_barang = r.querySelector('.spb-nama').value.trim();
+      if (jenis_barang) {
+        items.push({
+          jenis_barang,
+          dimensi: r.querySelector('.spb-dimensi').value.trim(),
+          satuan: r.querySelector('.spb-satuan').value.trim(),
+          qty: parseFloat(r.querySelector('.spb-qty').value) || 0,
+          target_datang: r.querySelector('.spb-target').value.trim(),
+          keterangan: r.querySelector('.spb-ket').value.trim()
+        });
+      }
+    });
+
+    if (!no_spb || items.length === 0) {
+      statusEl.style.color = '#f87171';
+      statusEl.textContent = 'No SPB dan minimal 1 baris barang wajib diisi.';
+      return;
+    }
+
+    statusEl.style.color = '#60a5fa';
+    statusEl.textContent = 'Mengupload bukti gambar SPB & menyimpan rekap...';
+
+    try {
+      const fotoSpbUrl = await uploadPhoto(fotoFile, 'spb');
+      const header = {
+        no_spb,
+        tanggal_spb: document.getElementById('spb-tanggal').value.trim(),
+        proyek: document.getElementById('spb-proyek').value.trim(),
+        no_project: document.getElementById('spb-no-project').value.trim(),
+        kepada_yth: document.getElementById('spb-kepada').value.trim(),
+        request_by: document.getElementById('spb-request').value.trim(),
+        alamat_pengiriman: document.getElementById('spb-alamat').value.trim(),
+        rev: document.getElementById('spb-rev').value.trim(),
+        status_ttd: document.getElementById('spb-ttd').value.trim(),
+        foto_spb_url: fotoSpbUrl
+      };
+
+      const payload = items.map(it => ({ ...header, ...it }));
+      const { error } = await db.from('spb_items').insert(payload);
+      if (error) throw error;
+
+      statusEl.style.color = '#4ade80';
+      statusEl.textContent = `Berhasil menyimpan ${payload.length} baris SPB (${no_spb})!`;
+    } catch (err) {
+      statusEl.style.color = '#f87171';
+      statusEl.textContent = 'Gagal menyimpan SPB: ' + err.message;
+    }
+  }
+
   function getItemsData(containerId) {
     const rows = document.querySelectorAll(`#${containerId} .item-row`);
     const items = [];
@@ -503,7 +692,6 @@
     return items;
   }
 
-  // Simpan Data Kedatangan ke Supabase
   async function submitInbound() {
     const tanggal = document.getElementById('in-tanggal').value;
     const supplier = document.getElementById('in-supplier').value.trim();
@@ -522,19 +710,15 @@
 
     try {
       const fotoSuratJalanUrl = await uploadPhoto(sjFile, 'inbound/surat-jalan');
-
       const payload = await Promise.all(
-        items.map(async item => {
-          const fotoBarangUrl = await uploadPhoto(item.fotoFile, 'inbound/barang');
-          return {
-            tanggal: tanggal,
-            supplier: supplier,
-            nama_barang: item.nama_barang,
-            qty: item.qty,
-            foto_surat_jalan: fotoSuratJalanUrl,
-            foto_url: fotoBarangUrl
-          };
-        })
+        items.map(async item => ({
+          tanggal,
+          supplier,
+          nama_barang: item.nama_barang,
+          qty: item.qty,
+          foto_surat_jalan: fotoSuratJalanUrl,
+          foto_url: await uploadPhoto(item.fotoFile, 'inbound/barang')
+        }))
       );
 
       const { error } = await db.from('inbound_items').insert(payload);
@@ -553,7 +737,6 @@
     }
   }
 
-  // Simpan Data Output ke Supabase
   async function submitOutbound() {
     const nama_project = document.getElementById('out-project').value.trim();
     const tujuan_pengiriman = document.getElementById('out-tujuan').value.trim();
@@ -572,19 +755,15 @@
 
     try {
       const fotoSuratJalanUrl = await uploadPhoto(sjFile, 'outbound/surat-jalan');
-
       const payload = await Promise.all(
-        items.map(async item => {
-          const fotoBarangUrl = await uploadPhoto(item.fotoFile, 'outbound/barang');
-          return {
-            nama_project: nama_project,
-            tujuan_pengiriman: tujuan_pengiriman,
-            nama_barang: item.nama_barang,
-            qty: item.qty,
-            foto_surat_jalan: fotoSuratJalanUrl,
-            foto_url: fotoBarangUrl
-          };
-        })
+        items.map(async item => ({
+          nama_project,
+          tujuan_pengiriman,
+          nama_barang: item.nama_barang,
+          qty: item.qty,
+          foto_surat_jalan: fotoSuratJalanUrl,
+          foto_url: await uploadPhoto(item.fotoFile, 'outbound/barang')
+        }))
       );
 
       const { error } = await db.from('outbound_items').insert(payload);
@@ -604,22 +783,14 @@
     }
   }
 
-  // Export Tabel Supabase ke File Excel (.xlsx)
   async function exportExcel(tableName, fileNamePrefix) {
     const { data, error } = await db.from(tableName).select('*').order('id', { ascending: true });
-    if (error) {
-      alert('Gagal mengambil data: ' + error.message);
-      return;
-    }
-    if (!data || data.length === 0) {
-      alert('Belum ada data untuk diunduh.');
-      return;
-    }
+    if (error) { alert('Gagal mengambil data: ' + error.message); return; }
+    if (!data || data.length === 0) { alert('Belum ada data untuk diunduh.'); return; }
 
     const worksheet = XLSX.utils.json_to_sheet(data);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Data");
-    
     const today = new Date().toISOString().slice(0, 10);
     XLSX.writeFile(workbook, `${fileNamePrefix}_${today}.xlsx`);
   }
