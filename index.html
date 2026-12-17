@@ -1,19 +1,49 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PT. Tiger Water Solutions — Daily Incoming &amp; SPB Record Report</title>
+  <title>PT. Tiger Water Solutions — Warehouse Incoming, SPB Record &amp; Inventory Portal</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
-    body {
-      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    :root {
+      --bg-body: #090d16;
+      --bg-card: #111827;
+      --bg-input: #1f2937;
+      --bg-hover: #273549;
+      --border: #334155;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
     }
 
-    /* Gaya cetak laporan harian agar bersih di kertas */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg-body);
+      color: var(--text-main);
+    }
+
+    /* Gaya kustom scrollbar agar menyatu dengan tema gelap */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090d16;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
     @media print {
       .no-print {
         display: none !important;
@@ -26,8 +56,14 @@
         display: block !important;
       }
       .print-card {
-        box-shadow: none !important;
+        background: #ffffff !important;
         border: 1px solid #cbd5e1 !important;
+        color: #0f172a !important;
+        box-shadow: none !important;
+      }
+      table th, table td {
+        color: #0f172a !important;
+        border-color: #cbd5e1 !important;
       }
     }
 
@@ -36,50 +72,52 @@
     }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-900 min-h-screen antialiased selection:bg-amber-200 selection:text-slate-950">
-  <!-- Toast / Notifikasi Non-Blocking -->
+<body class="min-h-screen antialiased selection:bg-blue-500/30 selection:text-blue-200">
+  <!-- Toast Notification -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 no-print" aria-live="polite"></div>
 
   <!-- Header & KPI Strip -->
-  <header class="bg-slate-900 text-white border-b border-slate-800 shadow-sm no-print">
+  <header class="bg-[#111827] border-b border-[#334155] shadow-md no-print">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5">
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <!-- Identitas Perusahaan -->
         <div class="flex items-start sm:items-center gap-3.5">
-          <div class="w-11 h-11 rounded-xl bg-amber-500 text-slate-950 font-extrabold flex items-center justify-center shrink-0 shadow-md">
+          <div class="w-11 h-11 rounded-xl bg-blue-600 text-white font-extrabold flex items-center justify-center shrink-0 shadow-lg shadow-blue-900/40">
             TWS
           </div>
           <div>
             <div class="flex flex-wrap items-center gap-2">
-              <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">
+              <h1 class="text-lg sm:text-xl font-bold tracking-tight text-[#f1f5f9]">
                 PT. Tiger Water Solutions
               </h1>
-              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/30">
-                Cikarang Ops
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/30">
+                Cikarang Portal
+              </span>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                LocalStorage Aktif
               </span>
             </div>
-            <p class="text-xs sm:text-sm text-slate-300 mt-0.5">
-              Daily Incoming &amp; SPB Record Report — Pencatatan Kedatangan Barang &amp; AI Vision Autofill
+            <p class="text-xs sm:text-sm text-[#94a3b8] mt-0.5">
+              Warehouse Incoming, SPB Record &amp; Master Inventory Portal — AI Vision Autofill (Gemini 3.5 Flash-Lite)
             </p>
           </div>
         </div>
 
-        <!-- Tombol Aksi Header -->
-        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
             id="btn-open-api-modal"
-            class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition cursor-pointer"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[#1f2937] hover:bg-[#273549] text-[#f1f5f9] border border-[#334155] transition cursor-pointer"
             title="Atur Gemini API Key"
           >
             <span>🔑</span>
-            <span id="api-key-status-label">API Key AI</span>
+            <span id="api-key-status-label">API Key Gemini</span>
           </button>
 
           <button
             type="button"
             id="btn-export-csv"
-            class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer shadow-sm"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer"
           >
             <span>⬇️</span>
             <span>Export CSV</span>
@@ -88,16 +126,16 @@
           <button
             type="button"
             id="btn-export-excel"
-            class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold bg-teal-600 hover:bg-teal-500 text-white transition cursor-pointer shadow-sm"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-teal-600 hover:bg-teal-500 text-white transition cursor-pointer"
           >
             <span>📊</span>
-            <span>Export Excel (.xls)</span>
+            <span>Export Excel</span>
           </button>
 
           <button
             type="button"
             id="btn-print-report"
-            class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 transition cursor-pointer shadow-sm"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-[#3b82f6] hover:bg-[#2563eb] text-white transition cursor-pointer"
           >
             <span>🖨️</span>
             <span>Cetak Report</span>
@@ -106,43 +144,48 @@
       </div>
 
       <!-- KPI Strip -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mt-5">
-        <div class="bg-slate-800/90 border border-slate-700/80 rounded-xl p-3.5 sm:p-4">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-5">
+        <div class="bg-[#090d16]/70 border border-[#334155] rounded-xl p-3.5 sm:p-4">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-medium uppercase tracking-wider text-slate-400">
-              Today's Incoming Count
-            </span>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-[#94a3b8]">Incoming Hari Ini</span>
             <span class="text-base">📦</span>
           </div>
           <div class="mt-1.5 flex items-baseline gap-2">
-            <span id="kpi-today-count" class="text-2xl sm:text-3xl font-extrabold text-white">0</span>
-            <span class="text-xs text-slate-400" id="kpi-today-date-label">dokumen hari ini</span>
+            <span id="kpi-today-count" class="text-2xl sm:text-3xl font-extrabold text-[#f1f5f9]">0</span>
+            <span class="text-xs text-[#94a3b8] truncate" id="kpi-today-date-label">dokumen</span>
           </div>
         </div>
 
-        <div class="bg-slate-800/90 border border-slate-700/80 rounded-xl p-3.5 sm:p-4">
+        <div class="bg-[#090d16]/70 border border-[#334155] rounded-xl p-3.5 sm:p-4">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-medium uppercase tracking-wider text-slate-400">
-              Total Items Received
-            </span>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-[#94a3b8]">Total Item Diterima</span>
             <span class="text-base">📋</span>
           </div>
           <div class="mt-1.5 flex items-baseline gap-2">
-            <span id="kpi-total-items" class="text-2xl sm:text-3xl font-extrabold text-amber-400">0</span>
-            <span class="text-xs text-slate-400" id="kpi-total-qty-label">total qty: 0</span>
+            <span id="kpi-total-items" class="text-2xl sm:text-3xl font-extrabold text-blue-400">0</span>
+            <span class="text-xs text-[#94a3b8] truncate" id="kpi-total-qty-label">qty: 0</span>
           </div>
         </div>
 
-        <div class="bg-slate-800/90 border border-slate-700/80 rounded-xl p-3.5 sm:p-4">
+        <div class="bg-[#090d16]/70 border border-[#334155] rounded-xl p-3.5 sm:p-4">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-medium uppercase tracking-wider text-slate-400">
-              Open / Partial POs
-            </span>
-            <span class="text-base">⏳</span>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-[#94a3b8]">Total Proyek Master</span>
+            <span class="text-base">🏗️</span>
           </div>
           <div class="mt-1.5 flex items-baseline gap-2">
-            <span id="kpi-open-partial" class="text-2xl sm:text-3xl font-extrabold text-sky-400">0</span>
-            <span class="text-xs text-slate-400">parsial / cek fisik</span>
+            <span id="kpi-total-projects" class="text-2xl sm:text-3xl font-extrabold text-amber-400">26</span>
+            <span class="text-xs text-[#94a3b8] truncate">25 + STOCK</span>
+          </div>
+        </div>
+
+        <div class="bg-[#090d16]/70 border border-[#334155] rounded-xl p-3.5 sm:p-4">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-[#94a3b8]">Total Item Inventory</span>
+            <span class="text-base">🗄️</span>
+          </div>
+          <div class="mt-1.5 flex items-baseline gap-2">
+            <span id="kpi-total-inventory" class="text-2xl sm:text-3xl font-extrabold text-emerald-400">0</span>
+            <span class="text-xs text-[#94a3b8] truncate" id="kpi-low-stock-label">0 low stock</span>
           </div>
         </div>
       </div>
@@ -151,101 +194,100 @@
 
   <!-- Main Container -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-    <!-- Header Khusus Saat Cetak -->
+    <!-- Print Header -->
     <div class="print-only-header mb-6 border-b-2 border-slate-900 pb-3">
-      <h1 class="text-xl font-bold text-slate-900">PT. TIGER WATER SOLUTIONS — DAILY INCOMING &amp; SPB RECORD REPORT</h1>
+      <h1 class="text-xl font-bold text-slate-900">PT. TIGER WATER SOLUTIONS — DAILY INCOMING &amp; INVENTORY REPORT</h1>
       <p class="text-xs text-slate-600 mt-1" id="print-meta-info">Lokasi: Cikarang • Dicetak pada: -</p>
     </div>
 
-    <!-- Navigasi Tab Utama -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6 no-print">
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-200/80 p-1.5 rounded-xl border border-slate-300/70 w-full sm:w-auto">
+    <!-- Navigasi 4 Tab -->
+    <div class="mb-6 no-print overflow-x-auto pb-1">
+      <div class="inline-flex sm:grid sm:grid-cols-4 gap-2 bg-[#111827] p-1.5 rounded-xl border border-[#334155] min-w-full sm:w-auto">
         <button
           type="button"
           id="tab-btn-record"
-          role="tab"
-          aria-selected="true"
-          class="flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-semibold bg-slate-900 text-white shadow-sm transition cursor-pointer"
+          data-tab="record"
+          class="tab-nav-btn flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap bg-[#3b82f6] text-white shadow-sm transition cursor-pointer"
         >
           <span>📸</span>
-          <span>Record Incoming (Foto + AI Autofill)</span>
+          <span>1. Record Incoming</span>
         </button>
 
         <button
           type="button"
           id="tab-btn-report"
-          role="tab"
-          aria-selected="false"
-          class="flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-semibold text-slate-700 hover:bg-white/70 transition cursor-pointer"
+          data-tab="report"
+          class="tab-nav-btn flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap text-[#94a3b8] hover:bg-[#273549] hover:text-[#f1f5f9] transition cursor-pointer"
         >
           <span>📑</span>
-          <span>Daily Incoming Report &amp; Log</span>
-          <span id="tab-log-badge" class="ml-1 px-2 py-0.5 text-xs rounded-full bg-slate-300 text-slate-800 font-bold">0</span>
+          <span>2. Daily Report &amp; Log</span>
+          <span id="badge-log-count" class="px-2 py-0.5 text-[11px] rounded-full bg-[#1f2937] text-[#f1f5f9] border border-[#334155]">0</span>
         </button>
-      </div>
 
-      <div class="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-500">
-        <span id="storage-indicator" class="inline-flex items-center gap-1.5 bg-white px-3 py-2 rounded-lg border border-slate-200 shadow-2xs">
-          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-          <span>Tersimpan otomatis di browser (LocalStorage)</span>
-        </span>
+        <button
+          type="button"
+          id="tab-btn-inventory"
+          data-tab="inventory"
+          class="tab-nav-btn flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap text-[#94a3b8] hover:bg-[#273549] hover:text-[#f1f5f9] transition cursor-pointer"
+        >
+          <span>🗄️</span>
+          <span>3. Master Inventory</span>
+          <span id="badge-inv-count" class="px-2 py-0.5 text-[11px] rounded-full bg-[#1f2937] text-[#f1f5f9] border border-[#334155]">0</span>
+        </button>
+
+        <button
+          type="button"
+          id="tab-btn-projects"
+          data-tab="projects"
+          class="tab-nav-btn flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap text-[#94a3b8] hover:bg-[#273549] hover:text-[#f1f5f9] transition cursor-pointer"
+        >
+          <span>🏗️</span>
+          <span>4. Master Project</span>
+          <span id="badge-proj-count" class="px-2 py-0.5 text-[11px] rounded-full bg-[#1f2937] text-[#f1f5f9] border border-[#334155]">26</span>
+        </button>
       </div>
     </div>
 
     <!-- ===================================================================== -->
-    <!-- TAB 1: RECORD INCOMING (FOTO + AI AUTOFILL)                           -->
+    <!-- TAB 1: RECORD INCOMING (FOTO + AI AUTOFILL + AUTO-GENERATE)           -->
     <!-- ===================================================================== -->
-    <section id="tab-panel-record" role="tabpanel" class="space-y-6 no-print">
+    <section id="tab-panel-record" class="tab-panel space-y-6 no-print">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <!-- Kolom Kiri / Atas: Photo Capture & AI Vision Autofill -->
-        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-5">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <h2 class="text-base sm:text-lg font-bold text-slate-900">
-                1. Foto Dokumen &amp; AI Autofill
-              </h2>
-              <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                Ambil foto atau unggah Surat Jalan, TTB, DO, atau label barang untuk mengisi form otomatis.
-              </p>
-            </div>
+        <!-- Kolom Kiri: Foto & Gemini 3.5 Flash-Lite -->
+        <div class="lg:col-span-5 bg-[#111827] rounded-2xl border border-[#334155] p-4 sm:p-6 space-y-5">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-[#f1f5f9]">
+              Foto Dokumen &amp; AI Autofill
+            </h2>
+            <p class="text-xs sm:text-sm text-[#94a3b8] mt-0.5">
+              Unggah atau ambil foto Surat Jalan, TTB, DO, atau label barang untuk ekstraksi otomatis dengan <strong>Gemini 3.5 Flash-Lite</strong>.
+            </p>
           </div>
 
-          <!-- Area Dropzone & Kamera -->
           <div
             id="dropzone-area"
-            class="border-2 border-dashed border-slate-300 hover:border-amber-500 bg-slate-50/70 hover:bg-amber-50/30 rounded-xl p-4 sm:p-5 text-center transition"
+            class="border-2 border-dashed border-[#334155] hover:border-[#3b82f6] bg-[#090d16]/70 rounded-xl p-4 sm:p-5 text-center transition"
           >
-            <input
-              type="file"
-              id="camera-input"
-              accept="image/*"
-              capture="environment"
-              class="hidden"
-            />
-            <input
-              type="file"
-              id="gallery-input"
-              accept="image/*"
-              class="hidden"
-            />
+            <input type="file" id="camera-input" accept="image/*" capture="environment" class="hidden" />
+            <input type="file" id="gallery-input" accept="image/*" class="hidden" />
 
             <div id="upload-placeholder" class="space-y-3">
-              <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mx-auto text-2xl">
+              <div class="w-12 h-12 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/30 flex items-center justify-center mx-auto text-2xl">
                 📷
               </div>
               <div>
-                <p class="text-sm font-semibold text-slate-800">
-                  Ambil Foto / Upload Foto Surat Jalan / TTB / DO / Label Barang
+                <p class="text-sm font-semibold text-[#f1f5f9]">
+                  Ambil Foto / Upload Surat Jalan / TTB / DO
                 </p>
-                <p class="text-xs text-slate-500 mt-1">
-                  Tarik &amp; lepas gambar ke sini, gunakan kamera belakang HP, atau pilih file dari galeri.
+                <p class="text-xs text-[#94a3b8] mt-1">
+                  Tarik &amp; lepas gambar, gunakan kamera belakang HP, atau pilih dari galeri.
                 </p>
               </div>
               <div class="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
                 <button
                   type="button"
                   id="btn-trigger-camera"
-                  class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white transition cursor-pointer"
+                  class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-[#3b82f6] hover:bg-[#2563eb] text-white transition cursor-pointer"
                 >
                   <span>📸</span>
                   <span>Buka Kamera</span>
@@ -253,7 +295,7 @@
                 <button
                   type="button"
                   id="btn-trigger-gallery"
-                  class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 transition cursor-pointer"
+                  class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-[#1f2937] hover:bg-[#273549] text-[#f1f5f9] border border-[#334155] transition cursor-pointer"
                 >
                   <span>🖼️</span>
                   <span>Pilih Gambar</span>
@@ -261,183 +303,186 @@
               </div>
             </div>
 
-            <!-- Preview Gambar -->
             <div id="image-preview-wrapper" class="hidden space-y-3">
-              <div class="relative rounded-lg overflow-hidden border border-slate-200 bg-slate-900">
-                <img
-                  id="image-preview"
-                  src=""
-                  alt="Preview dokumen kedatangan barang"
-                  class="w-full max-h-72 object-contain mx-auto"
-                />
+              <div class="relative rounded-lg overflow-hidden border border-[#334155] bg-[#090d16]">
+                <img id="image-preview" src="" alt="Preview dokumen kedatangan barang" class="w-full max-h-72 object-contain mx-auto" />
               </div>
-              <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-                <span id="image-file-meta" class="truncate max-w-[200px] font-medium"></span>
-                <button
-                  type="button"
-                  id="btn-clear-image"
-                  class="text-rose-600 hover:text-rose-700 font-semibold cursor-pointer"
-                >
+              <div class="flex items-center justify-between gap-2 text-xs text-[#94a3b8]">
+                <span id="image-file-meta" class="truncate max-w-[200px] font-medium text-[#f1f5f9]"></span>
+                <button type="button" id="btn-clear-image" class="text-rose-400 hover:text-rose-300 font-semibold cursor-pointer">
                   ✕ Hapus Foto
                 </button>
               </div>
             </div>
           </div>
 
-          <!-- Tombol Eksekusi AI Autofill & Sample Doc -->
           <div class="space-y-2.5">
             <button
               type="button"
               id="btn-run-ai-autofill"
-              class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-sm transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold bg-[#3b82f6] hover:bg-[#2563eb] text-white shadow-sm transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <span id="ai-btn-text">Autofill</span>
+              <span id="ai-btn-icon">✨</span>
+              <span id="ai-btn-text">Jalankan AI Autofill (Gemini 3.5 Flash-Lite)</span>
             </button>
 
             <div class="flex flex-col sm:flex-row gap-2">
               <button
                 type="button"
                 id="btn-sample-doc"
-                class="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition cursor-pointer"
+                class="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-[#1f2937] hover:bg-[#273549] text-[#f1f5f9] border border-[#334155] transition cursor-pointer"
               >
+                <span>🧪</span>
                 <span>Sample Doc Autofill</span>
               </button>
 
               <button
                 type="button"
                 id="btn-reset-form"
-                class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition cursor-pointer"
+                class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-[#090d16] hover:bg-[#1f2937] text-[#94a3b8] border border-[#334155] transition cursor-pointer"
               >
                 <span>↺ Reset Form</span>
               </button>
             </div>
           </div>
 
-          <!-- Status / Hasil Analisis AI atau Error Fallback -->
           <div id="ai-status-box" class="hidden rounded-xl p-3.5 text-xs sm:text-sm border"></div>
         </div>
 
-        <!-- Kolom Kanan / Bawah: Editable SPB-Style Incoming Form -->
-        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6">
+        <!-- Kolom Kanan: Form Kedatangan Barang + Auto-Generate -->
+        <div class="lg:col-span-7 bg-[#111827] rounded-2xl border border-[#334155] p-4 sm:p-6">
           <form id="incoming-form" class="space-y-6" novalidate>
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-200 pb-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-[#334155] pb-4">
               <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">
-                  Format SPB-Style Record
+                <span class="text-[11px] font-bold uppercase tracking-wider text-blue-400">
+                  SPB-Style Record &amp; Auto-Generate
                 </span>
-                <h2 class="text-base sm:text-lg font-bold text-slate-900">
-                  2. Form Kedatangan Barang Harian
+                <h2 class="text-base sm:text-lg font-bold text-[#f1f5f9]">
+                  Form Kedatangan Barang Harian
                 </h2>
               </div>
-              <span class="text-xs text-slate-500 bg-slate-100 px-3 py-1.5 rounded-lg font-medium self-start sm:self-auto">
-                Cikarang Warehouse / Workshop
+              <span class="text-xs text-[#94a3b8] bg-[#1f2937] border border-[#334155] px-3 py-1.5 rounded-lg font-medium self-start sm:self-auto">
+                Stok Inventory Otomatis Bertambah (+)
               </span>
             </div>
 
-            <!-- Header Fields -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
-                <label for="field-tanggal-datang" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Tanggal Datang <span class="text-rose-600">*</span>
+                <label for="field-tanggal-datang" class="block text-xs font-semibold text-[#94a3b8] mb-1.5">
+                  Tanggal Datang <span class="text-rose-400">*</span>
                 </label>
                 <input
                   type="date"
                   id="field-tanggal-datang"
-                  name="tanggalDatang"
                   required
-                  class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none"
+                  class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2.5 text-sm text-[#f1f5f9] focus:border-[#3b82f6] focus:ring-2 focus:ring-blue-500/20 outline-none"
                 />
               </div>
 
               <div>
-                <label for="field-no-ttb" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                  No. TTB / Reg <span class="text-rose-600">*</span>
-                </label>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="field-no-ttb" class="block text-xs font-semibold text-[#94a3b8]">
+                    No. TTB / Reg <span class="text-rose-400">*</span>
+                  </label>
+                  <button type="button" id="btn-regen-ttb" class="text-[11px] font-semibold text-blue-400 hover:text-blue-300 cursor-pointer" title="Generate ulang No. TTB">
+                    ↻ Auto
+                  </button>
+                </div>
                 <input
                   type="text"
                   id="field-no-ttb"
-                  name="noTtb"
-                  placeholder="cth. TTB-TWS/2026-12-015"
                   required
-                  class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none"
+                  placeholder="TTB-TWS/2026-12-001"
+                  class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2.5 text-sm text-[#f1f5f9] font-mono focus:border-[#3b82f6] focus:ring-2 focus:ring-blue-500/20 outline-none"
                 />
               </div>
 
               <div>
-                <label for="field-no-po" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                  No. PO / Ref SPB
+                <label for="field-project-select" class="block text-xs font-semibold text-[#94a3b8] mb-1.5">
+                  Project Code (JOB ID) <span class="text-rose-400">*</span>
+                </label>
+                <select
+                  id="field-project-select"
+                  required
+                  class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2.5 text-sm text-[#f1f5f9] focus:border-[#3b82f6] focus:ring-2 focus:ring-blue-500/20 outline-none"
+                >
+                  <!-- Diisi dinamis dari Master Project -->
+                </select>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="field-no-spb" class="block text-xs font-semibold text-[#94a3b8]">
+                    No. Ref SPB
+                  </label>
+                  <button type="button" id="btn-regen-spb" class="text-[11px] font-semibold text-blue-400 hover:text-blue-300 cursor-pointer" title="Generate ulang No. Ref SPB">
+                    ↻ Auto
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  id="field-no-spb"
+                  placeholder="10173-SPB-2026-001"
+                  class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2.5 text-sm text-[#f1f5f9] font-mono focus:border-[#3b82f6] focus:ring-2 focus:ring-blue-500/20 outline-none"
+                />
+              </div>
+
+              <div>
+                <label for="field-no-po" class="block text-xs font-semibold text-[#94a3b8] mb-1.5">
+                  No. PO
                 </label>
                 <input
                   type="text"
                   id="field-no-po"
-                  name="noPo"
-                  placeholder="cth. PO-2890 / SPB-2026-104"
-                  class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none"
+                  placeholder="cth. PO-2890 / TWS/ATN/848-26"
+                  class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2.5 text-sm text-[#f1f5f9] focus:border-[#3b82f6] focus:ring-2 focus:ring-blue-500/20 outline-none"
                 />
               </div>
 
               <div>
-                <label for="field-no-sj" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label for="field-no-sj" class="block text-xs font-semibold text-[#94a3b8] mb-1.5">
                   No. Surat Jalan / DO
                 </label>
                 <input
                   type="text"
                   id="field-no-sj"
-                  name="noSj"
                   placeholder="cth. SJ-2026-882"
-                  class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none"
+                  class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2.5 text-sm text-[#f1f5f9] focus:border-[#3b82f6] focus:ring-2 focus:ring-blue-500/20 outline-none"
                 />
               </div>
 
               <div>
-                <label for="field-supplier" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Supplier / Pengirim <span class="text-rose-600">*</span>
+                <label for="field-supplier" class="block text-xs font-semibold text-[#94a3b8] mb-1.5">
+                  Supplier / Pengirim <span class="text-rose-400">*</span>
                 </label>
                 <input
                   type="text"
                   id="field-supplier"
-                  name="supplier"
+                  required
                   placeholder="cth. PT Obaja Prima Pratama"
-                  required
-                  class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none"
+                  class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2.5 text-sm text-[#f1f5f9] focus:border-[#3b82f6] focus:ring-2 focus:ring-blue-500/20 outline-none"
                 />
               </div>
 
               <div>
-                <label for="field-project" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Project Code / Name <span class="text-rose-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  id="field-project"
-                  name="project"
-                  placeholder="cth. 10173 - WWTP FUMIN"
-                  required
-                  class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none"
-                />
-              </div>
-
-              <div>
-                <label for="field-penerima" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label for="field-penerima" class="block text-xs font-semibold text-[#94a3b8] mb-1.5">
                   Penerima
                 </label>
                 <input
                   type="text"
                   id="field-penerima"
-                  name="penerima"
                   placeholder="cth. Ilham Ghiffari"
-                  class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none"
+                  class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2.5 text-sm text-[#f1f5f9] focus:border-[#3b82f6] focus:ring-2 focus:ring-blue-500/20 outline-none"
                 />
               </div>
 
-              <div class="sm:col-span-2">
-                <label for="field-status" class="block text-xs font-semibold text-slate-700 mb-1.5">
+              <div>
+                <label for="field-status" class="block text-xs font-semibold text-[#94a3b8] mb-1.5">
                   Status Kedatangan
                 </label>
                 <select
                   id="field-status"
-                  name="status"
-                  class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-900 bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none"
+                  class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2.5 text-sm font-medium text-[#f1f5f9] focus:border-[#3b82f6] focus:ring-2 focus:ring-blue-500/20 outline-none"
                 >
                   <option value="Lengkap">Lengkap</option>
                   <option value="Parsial">Parsial</option>
@@ -446,50 +491,57 @@
               </div>
             </div>
 
-            <!-- Dynamic Multi-Row Item Table -->
+            <!-- Info Proyek Terpilih -->
+            <div id="selected-project-banner" class="hidden rounded-xl bg-blue-500/10 border border-blue-500/30 px-4 py-2.5 text-xs text-blue-200 flex flex-wrap items-center justify-between gap-2">
+              <span id="selected-project-text"></span>
+              <span id="selected-project-po" class="font-mono text-blue-300"></span>
+            </div>
+
+            <!-- Datalist Autocomplete Item Code dari Master Inventory -->
+            <datalist id="inventory-code-datalist"></datalist>
+
+            <!-- Tabel Item Dinamis -->
             <div class="space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 class="text-sm font-bold text-slate-900">
+                  <h3 class="text-sm font-bold text-[#f1f5f9]">
                     Daftar Item Barang Datang
                   </h3>
-                  <p class="text-xs text-slate-500">
-                    Tambah atau hapus baris item sesuai isi dokumen / hasil pemeriksaan fisik.
+                  <p class="text-xs text-[#94a3b8]">
+                    Ketik <strong>Item Code</strong> untuk autocomplete dari Tab Master Inventory (Nama &amp; Satuan terisi otomatis).
                   </p>
                 </div>
 
                 <button
                   type="button"
                   id="btn-add-item-row"
-                  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white transition cursor-pointer"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-[#1f2937] hover:bg-[#273549] text-[#f1f5f9] border border-[#334155] transition cursor-pointer"
                 >
-                  <span>+ Tambah Baris Item</span>
+                  <span>+ Tambah Baris</span>
                 </button>
               </div>
 
-              <div class="overflow-x-auto rounded-xl border border-slate-200">
-                <table class="min-w-full divide-y divide-slate-200 text-sm">
-                  <thead class="bg-slate-50 text-slate-700 text-xs uppercase tracking-wider">
+              <div class="overflow-x-auto rounded-xl border border-[#334155]">
+                <table class="min-w-full divide-y divide-[#334155] text-sm">
+                  <thead class="bg-[#090d16] text-[#94a3b8] text-xs uppercase tracking-wider">
                     <tr>
-                      <th scope="col" class="px-3 py-2.5 text-left w-12">No</th>
-                      <th scope="col" class="px-3 py-2.5 text-left w-32">Item Code</th>
-                      <th scope="col" class="px-3 py-2.5 text-left min-w-[200px]">Nama Barang</th>
-                      <th scope="col" class="px-3 py-2.5 text-left w-28">Qty Datang</th>
-                      <th scope="col" class="px-3 py-2.5 text-left w-28">Satuan</th>
-                      <th scope="col" class="px-3 py-2.5 text-left min-w-[150px]">Remarks</th>
-                      <th scope="col" class="px-3 py-2.5 text-center w-14">Aksi</th>
+                      <th class="px-3 py-2.5 text-left w-10">No</th>
+                      <th class="px-3 py-2.5 text-left w-32">Item Code</th>
+                      <th class="px-3 py-2.5 text-left min-w-[190px]">Nama Barang</th>
+                      <th class="px-3 py-2.5 text-left w-24">Qty</th>
+                      <th class="px-3 py-2.5 text-left w-24">Satuan</th>
+                      <th class="px-3 py-2.5 text-left min-w-[140px]">Keterangan</th>
+                      <th class="px-3 py-2.5 text-center w-12">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody id="items-table-body" class="divide-y divide-slate-200 bg-white">
-                    <!-- Diisi dinamis via JavaScript -->
-                  </tbody>
-                  <tfoot class="bg-slate-50 text-xs font-semibold text-slate-700">
+                  <tbody id="items-table-body" class="divide-y divide-[#334155] bg-[#111827]"></tbody>
+                  <tfoot class="bg-[#090d16] text-xs font-semibold text-[#94a3b8]">
                     <tr>
                       <td colspan="3" class="px-3 py-2.5 text-right">
-                        Total Baris Item: <span id="form-total-rows" class="text-slate-900 font-bold">0</span>
+                        Total Baris: <span id="form-total-rows" class="text-[#f1f5f9] font-bold">0</span>
                       </td>
                       <td colspan="4" class="px-3 py-2.5 text-left">
-                        Total Qty Datang: <span id="form-total-qty" class="text-amber-700 font-bold">0</span>
+                        Total Qty Datang: <span id="form-total-qty" class="text-blue-400 font-bold">0</span>
                       </td>
                     </tr>
                   </tfoot>
@@ -497,15 +549,13 @@
               </div>
             </div>
 
-            <!-- Submit Bar -->
-            <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 border-t border-slate-100">
+            <div class="pt-2 flex justify-end border-t border-[#334155]">
               <button
                 type="submit"
-                id="btn-save-incoming"
-                class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition cursor-pointer"
+                class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition cursor-pointer"
               >
                 <span>💾</span>
-                <span>Simpan ke Daily Incoming Log</span>
+                <span>Simpan Incoming &amp; Update Stok Inventory</span>
               </button>
             </div>
           </form>
@@ -516,402 +566,449 @@
     <!-- ===================================================================== -->
     <!-- TAB 2: DAILY INCOMING REPORT & LOG                                    -->
     <!-- ===================================================================== -->
-    <section id="tab-panel-report" role="tabpanel" class="hidden space-y-6">
-      <!-- Filter Bar -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 print-card no-print">
+    <section id="tab-panel-report" class="tab-panel hidden space-y-6">
+      <div class="bg-[#111827] rounded-2xl border border-[#334155] p-4 sm:p-5 print-card no-print">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-          <h2 class="text-base sm:text-lg font-bold text-slate-900">
+          <h2 class="text-base sm:text-lg font-bold text-[#f1f5f9]">
             Filter Laporan &amp; Riwayat Kedatangan
           </h2>
-          <button
-            type="button"
-            id="btn-reset-filters"
-            class="text-xs font-semibold text-amber-700 hover:text-amber-800 self-start sm:self-auto cursor-pointer"
-          >
-            ↺ Reset Semua Filter
+          <button type="button" id="btn-reset-filters" class="text-xs font-semibold text-blue-400 hover:text-blue-300 self-start sm:self-auto cursor-pointer">
+            ↺ Reset Filter
           </button>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           <div>
-            <label for="filter-date" class="block text-xs font-semibold text-slate-700 mb-1">
-              Tanggal Datang
-            </label>
-            <input
-              type="date"
-              id="filter-date"
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-amber-500 outline-none"
-            />
+            <label for="filter-date" class="block text-xs font-semibold text-[#94a3b8] mb-1">Tanggal Datang</label>
+            <input type="date" id="filter-date" class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2 text-sm text-[#f1f5f9] focus:border-[#3b82f6] outline-none" />
           </div>
-
           <div>
-            <label for="filter-project" class="block text-xs font-semibold text-slate-700 mb-1">
-              Project
-            </label>
-            <select
-              id="filter-project"
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 bg-white focus:border-amber-500 outline-none"
-            >
+            <label for="filter-project" class="block text-xs font-semibold text-[#94a3b8] mb-1">Job ID / Project</label>
+            <select id="filter-project" class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2 text-sm text-[#f1f5f9] focus:border-[#3b82f6] outline-none">
               <option value="">Semua Project</option>
             </select>
           </div>
-
           <div>
-            <label for="filter-supplier" class="block text-xs font-semibold text-slate-700 mb-1">
-              Supplier
-            </label>
-            <select
-              id="filter-supplier"
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 bg-white focus:border-amber-500 outline-none"
-            >
+            <label for="filter-supplier" class="block text-xs font-semibold text-[#94a3b8] mb-1">Supplier</label>
+            <select id="filter-supplier" class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2 text-sm text-[#f1f5f9] focus:border-[#3b82f6] outline-none">
               <option value="">Semua Supplier</option>
             </select>
           </div>
-
           <div>
-            <label for="filter-search" class="block text-xs font-semibold text-slate-700 mb-1">
-              Kata Kunci (TTB / PO / SJ / Item)
-            </label>
-            <input
-              type="search"
-              id="filter-search"
-              placeholder="Cari no. TTB, PO, atau barang..."
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-amber-500 outline-none"
-            />
+            <label for="filter-search" class="block text-xs font-semibold text-[#94a3b8] mb-1">Kata Kunci (TTB / SPB / PO / Item)</label>
+            <input type="search" id="filter-search" placeholder="Cari nomor atau barang..." class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2 text-sm text-[#f1f5f9] focus:border-[#3b82f6] outline-none" />
           </div>
         </div>
       </div>
 
-      <!-- Ringkasan & Tabel Log Incoming -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-card">
-        <div class="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div class="bg-[#111827] rounded-2xl border border-[#334155] overflow-hidden print-card">
+        <div class="px-4 sm:px-6 py-4 border-b border-[#334155] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <h3 class="text-base font-bold text-slate-900">
-              Daftar Catatan Kedatangan Barang (SPB / TTB Log)
-            </h3>
-            <p id="report-summary-text" class="text-xs text-slate-500 mt-0.5">
-              Menampilkan 0 catatan
-            </p>
+            <h3 class="text-base font-bold text-[#f1f5f9]">Daftar Catatan Kedatangan Barang (TTB / SPB Log)</h3>
+            <p id="report-summary-text" class="text-xs text-[#94a3b8] mt-0.5">Menampilkan 0 catatan</p>
           </div>
-
           <div class="flex flex-wrap items-center gap-2 no-print">
-            <button
-              type="button"
-              id="btn-report-csv"
-              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition cursor-pointer"
-            >
-              <span>⬇️</span>
-              <span>Export CSV Hasil Filter</span>
+            <button type="button" id="btn-report-csv" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#1f2937] hover:bg-[#273549] text-[#f1f5f9] border border-[#334155] cursor-pointer">
+              ⬇️ CSV Filter
             </button>
-            <button
-              type="button"
-              id="btn-report-print"
-              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 transition cursor-pointer"
-            >
-              <span>🖨️</span>
-              <span>Print Report</span>
+            <button type="button" id="btn-report-print" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#3b82f6] hover:bg-[#2563eb] text-white cursor-pointer">
+              🖨️ Print Report
             </button>
           </div>
         </div>
 
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-slate-200 text-sm">
-            <thead class="bg-slate-900 text-white text-xs uppercase tracking-wider">
+          <table class="min-w-full divide-y divide-[#334155] text-sm">
+            <thead class="bg-[#090d16] text-[#94a3b8] text-xs uppercase tracking-wider">
               <tr>
-                <th scope="col" class="px-4 py-3 text-left">No. TTB</th>
-                <th scope="col" class="px-4 py-3 text-left">Tanggal</th>
-                <th scope="col" class="px-4 py-3 text-left">No. PO / SJ</th>
-                <th scope="col" class="px-4 py-3 text-left">Supplier</th>
-                <th scope="col" class="px-4 py-3 text-left">Project</th>
-                <th scope="col" class="px-4 py-3 text-center">Total Item</th>
-                <th scope="col" class="px-4 py-3 text-right">Total Qty</th>
-                <th scope="col" class="px-4 py-3 text-center">Status</th>
-                <th scope="col" class="px-4 py-3 text-center no-print">Aksi</th>
+                <th class="px-4 py-3 text-left">No. TTB</th>
+                <th class="px-4 py-3 text-left">Tanggal</th>
+                <th class="px-4 py-3 text-left">Ref SPB / PO / SJ</th>
+                <th class="px-4 py-3 text-left">Supplier</th>
+                <th class="px-4 py-3 text-left">Job ID / Project</th>
+                <th class="px-4 py-3 text-center">Item</th>
+                <th class="px-4 py-3 text-right">Total Qty</th>
+                <th class="px-4 py-3 text-center">Status</th>
+                <th class="px-4 py-3 text-center no-print">Aksi</th>
               </tr>
             </thead>
-            <tbody id="incoming-log-tbody" class="divide-y divide-slate-200 bg-white">
-              <!-- Diisi via JavaScript -->
-            </tbody>
+            <tbody id="incoming-log-tbody" class="divide-y divide-[#334155] bg-[#111827]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: MASTER INVENTORY & STOCK                                       -->
+    <!-- ===================================================================== -->
+    <section id="tab-panel-inventory" class="tab-panel hidden space-y-6 no-print">
+      <div class="bg-[#111827] rounded-2xl border border-[#334155] p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-[#f1f5f9]">
+              Master Inventory &amp; Stock Gudang TWS
+            </h2>
+            <p class="text-xs sm:text-sm text-[#94a3b8] mt-0.5">
+              Terhubung otomatis dengan form <strong>Record Incoming</strong> (autocomplete <code>Item Code</code> &amp; penambahan kolom <em>Total Incoming</em>).
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="file" id="inv-import-input" accept=".csv,.xlsx,.xls" class="hidden" />
+            <button type="button" id="btn-inv-template" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#1f2937] hover:bg-[#273549] text-[#f1f5f9] border border-[#334155] cursor-pointer">
+              📄 Template CSV
+            </button>
+            <button type="button" id="btn-inv-import" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white cursor-pointer">
+              ⬆️ Import CSV / Excel
+            </button>
+            <button type="button" id="btn-inv-add" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#3b82f6] hover:bg-[#2563eb] text-white cursor-pointer">
+              + Tambah Item Manual
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[#334155]">
+          <input type="search" id="inv-search" placeholder="Cari Item Code, nama barang, kategori..." class="sm:col-span-2 w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2 text-sm text-[#f1f5f9] focus:border-[#3b82f6] outline-none" />
+          <label class="inline-flex items-center gap-2.5 bg-[#1f2937] border border-[#334155] rounded-lg px-3 py-2 text-sm text-[#f1f5f9] cursor-pointer select-none">
+            <input type="checkbox" id="inv-filter-low" class="w-4 h-4 rounded accent-rose-500" />
+            <span>Tampilkan Low Stock saja</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="bg-[#111827] rounded-2xl border border-[#334155] overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-[#334155] text-sm">
+            <thead class="bg-[#090d16] text-[#94a3b8] text-xs uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3 text-left">Item Code</th>
+                <th class="px-4 py-3 text-left min-w-[200px]">Nama Barang</th>
+                <th class="px-4 py-3 text-left">Kategori</th>
+                <th class="px-4 py-3 text-center">Satuan</th>
+                <th class="px-4 py-3 text-right">Stok Awal</th>
+                <th class="px-4 py-3 text-right">Total Incoming</th>
+                <th class="px-4 py-3 text-right">Stok Akhir</th>
+                <th class="px-4 py-3 text-right">Min Stock</th>
+                <th class="px-4 py-3 text-center">Status</th>
+                <th class="px-4 py-3 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="inventory-tbody" class="divide-y divide-[#334155] bg-[#111827]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: MASTER PROJECT (25 PROYEK + STOCK)                             -->
+    <!-- ===================================================================== -->
+    <section id="tab-panel-projects" class="tab-panel hidden space-y-6 no-print">
+      <div class="bg-[#111827] rounded-2xl border border-[#334155] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-[#f1f5f9]">
+            Master Data Project (JOB ID)
+          </h2>
+          <p class="text-xs sm:text-sm text-[#94a3b8] mt-0.5">
+            Daftar 25 proyek aktif + <code>STOCK</code> sebagai sumber dropdown di Tab Record Incoming &amp; generator No. Ref SPB.
+          </p>
+        </div>
+
+        <button type="button" id="btn-proj-add" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold bg-[#3b82f6] hover:bg-[#2563eb] text-white cursor-pointer">
+          + Tambah Proyek Baru
+        </button>
+      </div>
+
+      <div class="bg-[#111827] rounded-2xl border border-[#334155] overflow-hidden">
+        <div class="px-4 sm:px-6 py-3 border-b border-[#334155]">
+          <input type="search" id="proj-search" placeholder="Cari Job ID, Company, Project Name, Tank Type, atau No. PO..." class="w-full sm:w-96 rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2 text-sm text-[#f1f5f9] focus:border-[#3b82f6] outline-none" />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-[#334155] text-sm">
+            <thead class="bg-[#090d16] text-[#94a3b8] text-xs uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3 text-left">Job ID</th>
+                <th class="px-4 py-3 text-left min-w-[180px]">Company</th>
+                <th class="px-4 py-3 text-left min-w-[220px]">Project Name</th>
+                <th class="px-4 py-3 text-center">Tank Type</th>
+                <th class="px-4 py-3 text-center">Qty</th>
+                <th class="px-4 py-3 text-left min-w-[160px]">No. PO</th>
+              </tr>
+            </thead>
+            <tbody id="projects-tbody" class="divide-y divide-[#334155] bg-[#111827]"></tbody>
           </table>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- ===================================================================== -->
-  <!-- MODAL DETAIL RECORD                                                   -->
-  <!-- ===================================================================== -->
-  <div
-    id="detail-modal"
-    class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-2xs flex items-center justify-center p-4 no-print"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="detail-modal-title"
-  >
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-5">
-      <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-3">
+  <!-- MODAL: DETAIL INCOMING -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-2xs flex items-center justify-center p-4 no-print" role="dialog" aria-modal="true">
+    <div class="bg-[#111827] rounded-2xl border border-[#334155] shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-5">
+      <div class="flex items-start justify-between gap-4 border-b border-[#334155] pb-3">
         <div>
-          <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Detail Dokumen Kedatangan</span>
-          <h3 id="detail-modal-title" class="text-lg font-bold text-slate-900">Detail TTB</h3>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-blue-400">Detail Dokumen Kedatangan</span>
+          <h3 id="detail-modal-title" class="text-lg font-bold text-[#f1f5f9]">Detail TTB</h3>
         </div>
-        <button
-          type="button"
-          id="btn-close-detail-modal"
-          class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center cursor-pointer"
-          aria-label="Tutup modal detail"
-        >
-          ✕
-        </button>
+        <button type="button" id="btn-close-detail-modal" class="w-9 h-9 rounded-lg bg-[#1f2937] hover:bg-[#273549] text-[#f1f5f9] font-bold cursor-pointer">✕</button>
       </div>
-
-      <div id="detail-modal-body" class="space-y-4 text-sm">
-        <!-- Diisi dinamis via JS -->
-      </div>
-
-      <div class="pt-3 border-t border-slate-200 flex justify-end">
-        <button
-          type="button"
-          id="btn-close-detail-modal-bottom"
-          class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
-        >
-          Tutup
-        </button>
+      <div id="detail-modal-body" class="space-y-4 text-sm"></div>
+      <div class="pt-3 border-t border-[#334155] flex justify-end">
+        <button type="button" id="btn-close-detail-modal-bottom" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#1f2937] hover:bg-[#273549] text-[#f1f5f9] border border-[#334155] cursor-pointer">Tutup</button>
       </div>
     </div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- MODAL KONFIRMASI HAPUS RECORD                                         -->
-  <!-- ===================================================================== -->
-  <div
-    id="delete-modal"
-    class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-2xs flex items-center justify-center p-4 no-print"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="delete-modal-title"
-  >
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-5 sm:p-6 space-y-4">
+  <!-- MODAL: TAMBAH / EDIT INVENTORY -->
+  <div id="inv-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-2xs flex items-center justify-center p-4 no-print" role="dialog" aria-modal="true">
+    <div class="bg-[#111827] rounded-2xl border border-[#334155] shadow-2xl max-w-lg w-full p-5 sm:p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3 border-b border-[#334155] pb-3">
+        <h3 id="inv-modal-title" class="text-lg font-bold text-[#f1f5f9]">Tambah Item Inventory</h3>
+        <button type="button" id="btn-close-inv-modal" class="w-8 h-8 rounded-lg bg-[#1f2937] hover:bg-[#273549] text-[#f1f5f9] font-bold cursor-pointer">✕</button>
+      </div>
+      <form id="inv-form" class="space-y-3.5">
+        <input type="hidden" id="inv-edit-original-code" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="inv-code" class="block text-xs font-semibold text-[#94a3b8] mb-1">Item Code *</label>
+            <input type="text" id="inv-code" required placeholder="A0011" class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2 text-sm text-[#f1f5f9] font-mono outline-none focus:border-[#3b82f6]" />
+          </div>
+          <div>
+            <label for="inv-unit" class="block text-xs font-semibold text-[#94a3b8] mb-1">Satuan *</label>
+            <input type="text" id="inv-unit" required placeholder="PCS / BTG / KG" class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2 text-sm text-[#f1f5f9] outline-none focus:border-[#3b82f6]" />
+          </div>
+        </div>
+        <div>
+          <label for="inv-name" class="block text-xs font-semibold text-[#94a3b8] mb-1">Nama Barang *</label>
+          <input type="text" id="inv-name" required placeholder="Nama barang &amp; spesifikasi" class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2 text-sm text-[#f1f5f9] outline-none focus:border-[#3b82f6]" />
+        </div>
+        <div>
+          <label for="inv-category" class="block text-xs font-semibold text-[#94a3b8] mb-1">Kategori</label>
+          <input type="text" id="inv-category" placeholder="Material / Consumable / Fastener / Safety" class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2 text-sm text-[#f1f5f9] outline-none focus:border-[#3b82f6]" />
+        </div>
+        <div class="grid grid-cols-2 gap-3.5">
+          <div>
+            <label for="inv-init-stock" class="block text-xs font-semibold text-[#94a3b8] mb-1">Stok Awal</label>
+            <input type="number" step="any" min="0" id="inv-init-stock" value="0" class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2 text-sm text-[#f1f5f9] outline-none focus:border-[#3b82f6]" />
+          </div>
+          <div>
+            <label for="inv-min-stock" class="block text-xs font-semibold text-[#94a3b8] mb-1">Min Stock</label>
+            <input type="number" step="any" min="0" id="inv-min-stock" value="10" class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2 text-sm text-[#f1f5f9] outline-none focus:border-[#3b82f6]" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-[#334155]">
+          <button type="button" id="btn-cancel-inv-modal" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#1f2937] text-[#f1f5f9] border border-[#334155] cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-sm font-bold bg-[#3b82f6] hover:bg-[#2563eb] text-white cursor-pointer">Simpan Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: TAMBAH PROYEK BARU -->
+  <div id="proj-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-2xs flex items-center justify-center p-4 no-print" role="dialog" aria-modal="true">
+    <div class="bg-[#111827] rounded-2xl border border-[#334155] shadow-2xl max-w-lg w-full p-5 sm:p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3 border-b border-[#334155] pb-3">
+        <h3 class="text-lg font-bold text-[#f1f5f9]">Tambah Proyek Baru</h3>
+        <button type="button" id="btn-close-proj-modal" class="w-8 h-8 rounded-lg bg-[#1f2937] hover:bg-[#273549] text-[#f1f5f9] font-bold cursor-pointer">✕</button>
+      </div>
+      <form id="proj-form" class="space-y-3.5">
+        <div class="grid grid-cols-2 gap-3.5">
+          <div>
+            <label for="proj-job-id" class="block text-xs font-semibold text-[#94a3b8] mb-1">Job ID *</label>
+            <input type="text" id="proj-job-id" required placeholder="10201" class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2 text-sm text-[#f1f5f9] font-mono outline-none focus:border-[#3b82f6]" />
+          </div>
+          <div>
+            <label for="proj-tank" class="block text-xs font-semibold text-[#94a3b8] mb-1">Tank Type</label>
+            <input type="text" id="proj-tank" placeholder="FRP / HDG / WTP" class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2 text-sm text-[#f1f5f9] outline-none focus:border-[#3b82f6]" />
+          </div>
+        </div>
+        <div>
+          <label for="proj-company" class="block text-xs font-semibold text-[#94a3b8] mb-1">Company *</label>
+          <input type="text" id="proj-company" required placeholder="Nama Perusahaan" class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2 text-sm text-[#f1f5f9] outline-none focus:border-[#3b82f6]" />
+        </div>
+        <div>
+          <label for="proj-name" class="block text-xs font-semibold text-[#94a3b8] mb-1">Project Name *</label>
+          <input type="text" id="proj-name" required placeholder="Deskripsi Proyek" class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2 text-sm text-[#f1f5f9] outline-none focus:border-[#3b82f6]" />
+        </div>
+        <div class="grid grid-cols-2 gap-3.5">
+          <div>
+            <label for="proj-qty" class="block text-xs font-semibold text-[#94a3b8] mb-1">Qty</label>
+            <input type="text" id="proj-qty" value="1" class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2 text-sm text-[#f1f5f9] outline-none focus:border-[#3b82f6]" />
+          </div>
+          <div>
+            <label for="proj-po" class="block text-xs font-semibold text-[#94a3b8] mb-1">No. PO</label>
+            <input type="text" id="proj-po" placeholder="TWS/..." class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2 text-sm text-[#f1f5f9] outline-none focus:border-[#3b82f6]" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-[#334155]">
+          <button type="button" id="btn-cancel-proj-modal" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#1f2937] text-[#f1f5f9] border border-[#334155] cursor-pointer">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-sm font-bold bg-[#3b82f6] hover:bg-[#2563eb] text-white cursor-pointer">Simpan Proyek</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: KONFIRMASI HAPUS -->
+  <div id="delete-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-2xs flex items-center justify-center p-4 no-print" role="dialog" aria-modal="true">
+    <div class="bg-[#111827] rounded-2xl border border-[#334155] shadow-2xl max-w-md w-full p-5 sm:p-6 space-y-4">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-lg shrink-0">
-          !
-        </div>
+        <div class="w-10 h-10 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/40 flex items-center justify-center font-bold text-lg shrink-0">!</div>
         <div>
-          <h3 id="delete-modal-title" class="text-base font-bold text-slate-900">Hapus Catatan Kedatangan?</h3>
-          <p id="delete-modal-desc" class="text-xs sm:text-sm text-slate-600 mt-0.5">
-            Tindakan ini akan menghapus catatan dari penyimpanan lokal browser.
-          </p>
+          <h3 class="text-base font-bold text-[#f1f5f9]" id="delete-modal-title">Hapus Data?</h3>
+          <p id="delete-modal-desc" class="text-xs sm:text-sm text-[#94a3b8] mt-0.5"></p>
         </div>
       </div>
-
       <div class="flex justify-end gap-2.5 pt-2">
-        <button
-          type="button"
-          id="btn-cancel-delete"
-          class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer"
-        >
-          Batal
-        </button>
-        <button
-          type="button"
-          id="btn-confirm-delete"
-          class="px-4 py-2.5 rounded-xl text-sm font-bold bg-rose-600 hover:bg-rose-500 text-white cursor-pointer"
-        >
-          Ya, Hapus
-        </button>
+        <button type="button" id="btn-cancel-delete" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#1f2937] text-[#f1f5f9] border border-[#334155] cursor-pointer">Batal</button>
+        <button type="button" id="btn-confirm-delete" class="px-4 py-2 rounded-lg text-sm font-bold bg-rose-600 hover:bg-rose-500 text-white cursor-pointer">Ya, Hapus</button>
       </div>
     </div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- MODAL PENGATURAN GEMINI API KEY                                       -->
-  <!-- ===================================================================== -->
-  <div
-    id="api-key-modal"
-    class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-2xs flex items-center justify-center p-4 no-print"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="api-key-modal-title"
-  >
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-lg w-full p-5 sm:p-6 space-y-4">
-      <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+  <!-- MODAL: PENGATURAN GEMINI API KEY -->
+  <div id="api-key-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-2xs flex items-center justify-center p-4 no-print" role="dialog" aria-modal="true">
+    <div class="bg-[#111827] rounded-2xl border border-[#334155] shadow-2xl max-w-lg w-full p-5 sm:p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3 border-b border-[#334155] pb-3">
         <div>
-          <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Gemini Vision Config</span>
-          <h3 id="api-key-modal-title" class="text-lg font-bold text-slate-900">Pengaturan Gemini API Key</h3>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-blue-400">Gemini Vision Config</span>
+          <h3 class="text-lg font-bold text-[#f1f5f9]">Pengaturan API Key Gemini</h3>
         </div>
-        <button
-          type="button"
-          id="btn-close-api-modal"
-          class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center cursor-pointer"
-        >
-          ✕
-        </button>
+        <button type="button" id="btn-close-api-modal" class="w-8 h-8 rounded-lg bg-[#1f2937] hover:bg-[#273549] text-[#f1f5f9] font-bold cursor-pointer">✕</button>
       </div>
-
-      <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-        Masukkan Gemini API Key untuk mengaktifkan pembacaan foto otomatis (<code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800">gemini-2.5-flash</code>). Key disimpan lokal di browser ini. Jika belum memiliki key atau sedang offline, Anda tetap bisa memakai <strong>Sample Doc Autofill</strong> atau mengisi form secara manual.
+      <p class="text-xs sm:text-sm text-[#94a3b8] leading-relaxed">
+        Masukkan API Key dari <strong>Google AI Studio</strong> untuk mengaktifkan AI Autofill menggunakan model <code class="bg-[#1f2937] px-1.5 py-0.5 rounded text-blue-300 border border-[#334155]">gemini-3.5-flash-lite</code>. Key disimpan lokal di browser ini.
       </p>
-
       <div>
-        <label for="input-gemini-api-key" class="block text-xs font-semibold text-slate-700 mb-1.5">
-          Gemini API Key
-        </label>
-        <input
-          type="password"
-          id="input-gemini-api-key"
-          placeholder="AIzaSy..."
-          class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-amber-500 outline-none"
-        />
+        <label for="input-gemini-api-key" class="block text-xs font-semibold text-[#94a3b8] mb-1.5">Gemini API Key</label>
+        <input type="password" id="input-gemini-api-key" placeholder="AIzaSy..." class="w-full rounded-lg bg-[#1f2937] border border-[#334155] px-3 py-2.5 text-sm text-[#f1f5f9] focus:border-[#3b82f6] outline-none" />
       </div>
-
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
-        <button
-          type="button"
-          id="btn-clear-api-key"
-          class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
-        >
-          Hapus Key
-        </button>
+        <button type="button" id="btn-clear-api-key" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold text-rose-400 hover:bg-rose-500/10 cursor-pointer">Hapus Key</button>
         <div class="flex items-center gap-2">
-          <button
-            type="button"
-            id="btn-cancel-api-modal"
-            class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer"
-          >
-            Batal
-          </button>
-          <button
-            type="button"
-            id="btn-save-api-key"
-            class="px-4 py-2.5 rounded-xl text-sm font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer"
-          >
-            Simpan Key
-          </button>
+          <button type="button" id="btn-cancel-api-modal" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#1f2937] text-[#f1f5f9] border border-[#334155] cursor-pointer">Batal</button>
+          <button type="button" id="btn-save-api-key" class="px-4 py-2 rounded-lg text-sm font-bold bg-[#3b82f6] hover:bg-[#2563eb] text-white cursor-pointer">Simpan Key</button>
         </div>
       </div>
     </div>
   </div>
 
   <script>
-    /**
-     * PT. Tiger Water Solutions — Daily Incoming & SPB Record Report
-     * Aplikasi 1-file dengan persistensi LocalStorage, kamera/upload foto,
-     * Gemini 2.5 Flash Vision autofill, sample doc autofill, filter, export CSV/Excel, dan cetak.
-     */
     (function () {
       'use strict';
 
-      // Kunci penyimpanan LocalStorage
       const STORAGE_KEYS = {
-        RECORDS: 'tws_daily_incoming_records_v1',
+        RECORDS: 'tws_portal_incoming_records_v2',
+        INVENTORY: 'tws_portal_master_inventory_v2',
+        PROJECTS: 'tws_portal_master_projects_v2',
         API_KEY: 'tws_gemini_api_key_v1'
       };
 
-      // Konfigurasi default jika runtime tidak menyuntikkan key
-      const DEFAULT_CONFIGURED_API_KEY = '';
+      // Master Data 25 Proyek + STOCK sesuai data TWS
+      const DEFAULT_PROJECTS = [
+        { jobId: '10163', company: 'SIAM INDO GYPSUM INDUSTRY', projectName: 'TANKI (FRP) KAPASITAS 8m3', tankType: 'FRP', qty: '1', noPo: '40244' },
+        { jobId: '10168', company: 'CITRA ALESHA SOLUSINDO', projectName: 'HDG TANK KAP 100 M3 x UINT', tankType: 'HDG', qty: '3', noPo: '020/PO-CAS-TWS/IV/2026' },
+        { jobId: '10173', company: 'FUMIN KINGDO BERSAUDARA', projectName: 'INSTALLASI PENGOLAHAN AIR LIMBAH', tankType: 'WTP', qty: '1', noPo: 'TWS/ATN/848-26' },
+        { jobId: '10175', company: 'LEIGHTON CONTRACTOR INDONESIA', projectName: 'FIRE WATER STORAGE TANK - GFS TANK KAP. 358 M3', tankType: 'GFS', qty: '1', noPo: '8422477-OS' },
+        { jobId: '10176', company: 'ECO ISLAND GILI MENO LOMBOK', projectName: 'HDG WATER TANK 4X2 + FRAME SOLAR PANEL', tankType: 'HDG', qty: '31', noPo: 'TWS/GT/994-26' },
+        { jobId: '10177', company: 'GALATAMA', projectName: 'TANKI (FRP) KAPASITAS 120M3', tankType: 'FRP', qty: '1', noPo: 'TWS/NR/409-26' },
+        { jobId: '10179', company: 'INTI SUKSES BERSAMA', projectName: 'TANKI KAPASITAS 200m3 - FASILITAS BANDARA BAYAN', tankType: 'EX 235/3', qty: '1', noPo: 'ISB PO2607-0008' },
+        { jobId: '10181', company: 'DEWATA KRISTAL CEMERLANG', projectName: 'ZINCALUME EX 45/7 104 m3', tankType: 'EX 45/7', qty: '2', noPo: '001/DKC/VIII/26' },
+        { jobId: '10182', company: 'BERKAT USAHA BERSAMA - SAMA', projectName: 'TANKI (FRP) KAPASITAS 20m3', tankType: 'FRP', qty: '3', noPo: 'TWS/AM/1293-26' },
+        { jobId: '10183', company: 'RATU SAYANG INTERNATIONAL', projectName: 'TANKI (FRP) KAPASITAS 90M3 (6x5x3)', tankType: 'FRP', qty: '1', noPo: 'TWS/NR/1258-26' },
+        { jobId: '10184', company: 'ZHUNA BERKAH PUSAT KUALA KAPUAS', projectName: 'ZINCALUME TANK KAP. 500 M3 x 1 UNIT TYPE EX320/5', tankType: 'EX320/5', qty: '1', noPo: '029/CV.ZB-KPS/VII/2026' },
+        { jobId: '10185', company: 'BRILLIANT ENERGY SAMUDERA TECHNOLOGY', projectName: 'SISTEM HYDRANT DAN FRP 10M3', tankType: 'FRP', qty: '1', noPo: 'BEST/PO/AS/2026/002' },
+        { jobId: '10186', company: 'JUHDI SAKTI ENGINEERING', projectName: 'TANKI RESERVOAR KAPSITAS 200 M3', tankType: 'EX75/10', qty: '1', noPo: 'TWS/ATN/902-26' },
+        { jobId: '10187', company: 'ECO ISLAND GILI MENO LOMBOK', projectName: 'FRP WATER TANK 4x4x2 WITH FRAME AND SOLAR PANEL', tankType: 'FRP', qty: '250', noPo: 'GDI/GT/1367/-26' },
+        { jobId: '10188', company: 'LAMURINDO', projectName: 'FRP TANK 5X5X4 KARAWANG', tankType: 'FRP', qty: '1', noPo: '436/LD-TIGERWATER/X/2026' },
+        { jobId: '10189', company: 'INDOKOMAS BUANA PERKASA', projectName: 'FBE TANK & FRP', tankType: 'FBE & FRP', qty: '10', noPo: 'TWS/ATN/263-26' },
+        { jobId: '10190', company: 'CENTRAL BORNEO', projectName: 'TANK ZINCALUME KAP 137M3 2 UNIT KALIMANTAN', tankType: 'EX105/4', qty: '2', noPo: 'TWS/FTR/1659-26' },
+        { jobId: '10191', company: 'PERUSAHAAN UMUM DAERAH AIR MINUM KOTA SALATIGA', projectName: 'TANKI RESERVOAR KAPASITAS 100m3', tankType: 'EX105/3', qty: '1', noPo: 'PBI/ ATN/ 1685-26' },
+        { jobId: '10193', company: 'PUJANGGA BATU', projectName: 'RE-LINING PDAM PASURUAN', tankType: 'LINER', qty: '1', noPo: '17.A/ PO/ CV. PB/ XI/ 2026' },
+        { jobId: '10194', company: 'ALINA TIRTA SINERGI', projectName: 'PDAM PEMALANG', tankType: 'EX160/6', qty: '1', noPo: 'TWS/ATN/1448-26' },
+        { jobId: '10195', company: 'EBARA INDONESIA', projectName: 'CIMANGGIS/ DEPOK', tankType: 'SUS 304', qty: '1', noPo: 'TWS/ATN/1553-26' },
+        { jobId: '10196', company: 'NARAYA PUTRA BERKAH', projectName: 'RE-LINING', tankType: '-', qty: '1', noPo: 'TWS/ATN/1790-26' },
+        { jobId: '10197', company: 'PRIMATAMA JAYA ABADI', projectName: 'WTP MOROWALI', tankType: 'WTP', qty: '1', noPo: 'REQ-PJA/XII/2026/007' },
+        { jobId: '10199', company: 'PASIFIC REFUTO SISTEM', projectName: 'TANKI FRP COSMAX CHILLER', tankType: 'FRP', qty: '1', noPo: 'TWS/AS/715-26' },
+        { jobId: '10200', company: 'OBAYASHI CORPORATION (OWJJ)', projectName: 'Sus 316', tankType: 'WTP', qty: '1', noPo: 'TWS/ATN/884-26' },
+        { jobId: 'STOCK', company: 'GUDANG / STOCK TWS', projectName: 'Stock Material Workshop', tankType: 'STOCK', qty: '-', noPo: '-' }
+      ];
 
-      // Data awal contoh agar log & KPI langsung terasa hidup dan mudah diuji
+      // Master Inventory Awal (A0001–A0010)
+      const DEFAULT_INVENTORY = [
+        { itemCode: 'A0001', namaBarang: 'GALV TANK BOLT & NUT M10 x 25 GRADE 8.8', kategori: 'Fastener', satuan: 'PCS', stokAwal: 5000, minStock: 1000 },
+        { itemCode: 'A0002', namaBarang: 'WASHER M12 GALVANIS', kategori: 'Fastener', satuan: 'PCS', stokAwal: 2500, minStock: 800 },
+        { itemCode: 'A0003', namaBarang: 'UNP 100 x 50 x 5 mm (6m)', kategori: 'Material', satuan: 'BTG', stokAwal: 18, minStock: 10 },
+        { itemCode: 'A0004', namaBarang: 'RESIN FRP GENERAL PURPOSE', kategori: 'Chemical', satuan: 'DRUM', stokAwal: 6, minStock: 8 },
+        { itemCode: 'A0005', namaBarang: 'SEALANT SILICONE NETRAL CLEAR 300ML', kategori: 'Consumable', satuan: 'BOTOL', stokAwal: 45, minStock: 20 },
+        { itemCode: 'A0006', namaBarang: 'SARUNG TANGAN KAIN KATUN', kategori: 'Safety', satuan: 'LSN', stokAwal: 8, minStock: 10 },
+        { itemCode: 'A0007', namaBarang: 'SEPATU SAFETY KINGS NO. 40', kategori: 'Safety', satuan: 'PSG', stokAwal: 4, minStock: 5 },
+        { itemCode: 'A0008', namaBarang: 'PAINT MARKER BLUE', kategori: 'Consumable', satuan: 'PCS', stokAwal: 30, minStock: 12 },
+        { itemCode: 'A0009', namaBarang: 'TEK SCREW 12-24 x 25 GALV', kategori: 'Fastener', satuan: 'PCS', stokAwal: 1200, minStock: 500 },
+        { itemCode: 'A0010', namaBarang: 'FLANGE JIS 10K 4 INCH WELDING NECK', kategori: 'Piping', satuan: 'PCS', stokAwal: 14, minStock: 6 }
+      ];
+
       function getTodayISO() {
         const now = new Date();
-        const year = now.getFullYear();
-        const month = String(now.getMonth() + 1).padStart(2, '0');
-        const day = String(now.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
       }
 
       function createSeedRecords() {
         const today = getTodayISO();
+        const yyyy = today.slice(0, 4);
+        const mm = today.slice(5, 7);
         return [
           {
             id: 'rec-seed-1',
             tanggalDatang: today,
-            noTtb: 'TTB-TWS/2026-12-001',
-            noPo: 'PO-2891 / SPB-2026-108',
+            noTtb: `TTB-TWS/${yyyy}-${mm}-001`,
+            jobId: '10173',
+            projectName: 'FUMIN KINGDO BERSAUDARA — INSTALLASI PENGOLAHAN AIR LIMBAH',
+            noSpb: `10173-SPB-${yyyy}-001`,
+            noPo: 'TWS/ATN/848-26',
             noSj: 'SJ-OPP-8841',
             supplier: 'PT. OBAJA PRIMA PRATAMA',
-            project: '10173 - WWTP FUMIN',
             penerima: 'Ilham Ghiffari',
             status: 'Lengkap',
             hasPhoto: false,
-            photoName: '',
-            createdAt: new Date().toISOString(),
             items: [
-              {
-                itemCode: 'A0104',
-                namaBarang: 'UNP 100 x 50 x 5 mm (Panjang 6m)',
-                qtyDatang: 24,
-                satuan: 'BTG',
-                remarks: 'Kondisi lurus, bebas karat berat'
-              },
-              {
-                itemCode: 'B0210',
-                namaBarang: 'FLANGE JIS 10K 4 INCH WELDING NECK',
-                qtyDatang: 12,
-                satuan: 'PCS',
-                remarks: 'Sesuai spesifikasi PO'
-              }
+              { itemCode: 'A0003', namaBarang: 'UNP 100 x 50 x 5 mm (6m)', qtyDatang: 12, satuan: 'BTG', remarks: 'Lurus, siap fabrikasi' },
+              { itemCode: 'A0010', namaBarang: 'FLANGE JIS 10K 4 INCH WELDING NECK', qtyDatang: 6, satuan: 'PCS', remarks: 'Sesuai spesifikasi PO' }
             ]
           },
           {
             id: 'rec-seed-2',
             tanggalDatang: today,
-            noTtb: 'TTB-TWS/2026-12-002',
-            noPo: 'PO-2895 / SPB-2026-112',
+            noTtb: `TTB-TWS/${yyyy}-${mm}-002`,
+            jobId: 'STOCK',
+            projectName: 'GUDANG / STOCK TWS — Stock Material Workshop',
+            noSpb: `STOCK-SPB-${yyyy}-001`,
+            noPo: 'PO-2895',
             noSj: 'SJ-CSA-3092',
             supplier: 'CV CITRA SUKSES ABADI',
-            project: 'WS TWS-STOCK',
             penerima: 'Ilham Ghiffari',
             status: 'Parsial',
             hasPhoto: false,
-            photoName: '',
-            createdAt: new Date(Date.now() - 3600 * 1000).toISOString(),
             items: [
-              {
-                itemCode: 'C0019',
-                namaBarang: 'RESIN FRP UPVC GENERAL PURPOSE',
-                qtyDatang: 10,
-                satuan: 'DRUM',
-                remarks: 'Sisa 5 drum menyusul pengiriman berikut'
-              }
-            ]
-          },
-          {
-            id: 'rec-seed-3',
-            tanggalDatang: '2026-12-16',
-            noTtb: 'TTB-TWS/2026-12-003',
-            noPo: 'PO-2877 / SPB-2026-099',
-            noSj: 'SJ-KMS-5510',
-            supplier: 'PT KAIROS MULTI SEJAHTERA',
-            project: '10187 - FRP GILI MENO LOMBOK',
-            penerima: 'Admin Gudang Cikarang',
-            status: 'Cek Fisik',
-            hasPhoto: false,
-            photoName: '',
-            createdAt: new Date(Date.now() - 86400 * 1000).toISOString(),
-            items: [
-              {
-                itemCode: 'D0402',
-                namaBarang: 'VALVE GATE FLANGE 6 INCH PN16',
-                qtyDatang: 4,
-                satuan: 'UNIT',
-                remarks: 'Menunggu pengecekan tekanan & kelengkapan baut'
-              }
+              { itemCode: 'A0001', namaBarang: 'GALV TANK BOLT & NUT M10 x 25 GRADE 8.8', qtyDatang: 1000, satuan: 'PCS', remarks: 'Sisa 1000 pcs menyusul' }
             ]
           }
         ];
       }
 
-      // State aplikasi
       const state = {
         records: [],
+        inventory: [],
+        projects: [],
         activeTab: 'record',
         photoBase64: '',
         photoMimeType: '',
         photoName: '',
         isAnalyzing: false,
-        pendingDeleteId: null
+        deleteTarget: null // { type: 'record' | 'inventory', id: string }
       };
 
-      // Referensi elemen DOM
       const dom = {
         toastContainer: document.getElementById('toast-container'),
         apiKeyStatusLabel: document.getElementById('api-key-status-label'),
@@ -919,15 +1016,14 @@
         kpiTodayDateLabel: document.getElementById('kpi-today-date-label'),
         kpiTotalItems: document.getElementById('kpi-total-items'),
         kpiTotalQtyLabel: document.getElementById('kpi-total-qty-label'),
-        kpiOpenPartial: document.getElementById('kpi-open-partial'),
+        kpiTotalProjects: document.getElementById('kpi-total-projects'),
+        kpiTotalInventory: document.getElementById('kpi-total-inventory'),
+        kpiLowStockLabel: document.getElementById('kpi-low-stock-label'),
         printMetaInfo: document.getElementById('print-meta-info'),
 
-        // Tabs
-        tabBtnRecord: document.getElementById('tab-btn-record'),
-        tabBtnReport: document.getElementById('tab-btn-report'),
-        tabPanelRecord: document.getElementById('tab-panel-record'),
-        tabPanelReport: document.getElementById('tab-panel-report'),
-        tabLogBadge: document.getElementById('tab-log-badge'),
+        badgeLogCount: document.getElementById('badge-log-count'),
+        badgeInvCount: document.getElementById('badge-inv-count'),
+        badgeProjCount: document.getElementById('badge-proj-count'),
 
         // Photo & AI
         dropzoneArea: document.getElementById('dropzone-area'),
@@ -947,22 +1043,29 @@
         btnResetForm: document.getElementById('btn-reset-form'),
         aiStatusBox: document.getElementById('ai-status-box'),
 
-        // Form
+        // Incoming Form
         incomingForm: document.getElementById('incoming-form'),
         fieldTanggalDatang: document.getElementById('field-tanggal-datang'),
         fieldNoTtb: document.getElementById('field-no-ttb'),
+        btnRegenTtb: document.getElementById('btn-regen-ttb'),
+        fieldProjectSelect: document.getElementById('field-project-select'),
+        fieldNoSpb: document.getElementById('field-no-spb'),
+        btnRegenSpb: document.getElementById('btn-regen-spb'),
         fieldNoPo: document.getElementById('field-no-po'),
         fieldNoSj: document.getElementById('field-no-sj'),
         fieldSupplier: document.getElementById('field-supplier'),
-        fieldProject: document.getElementById('field-project'),
         fieldPenerima: document.getElementById('field-penerima'),
         fieldStatus: document.getElementById('field-status'),
+        selectedProjectBanner: document.getElementById('selected-project-banner'),
+        selectedProjectText: document.getElementById('selected-project-text'),
+        selectedProjectPo: document.getElementById('selected-project-po'),
+        inventoryCodeDatalist: document.getElementById('inventory-code-datalist'),
         btnAddItemRow: document.getElementById('btn-add-item-row'),
         itemsTableBody: document.getElementById('items-table-body'),
         formTotalRows: document.getElementById('form-total-rows'),
         formTotalQty: document.getElementById('form-total-qty'),
 
-        // Filters & Log Table
+        // Tab 2: Report
         filterDate: document.getElementById('filter-date'),
         filterProject: document.getElementById('filter-project'),
         filterSupplier: document.getElementById('filter-supplier'),
@@ -970,28 +1073,65 @@
         btnResetFilters: document.getElementById('btn-reset-filters'),
         reportSummaryText: document.getElementById('report-summary-text'),
         incomingLogTbody: document.getElementById('incoming-log-tbody'),
-
-        // Export & Print
-        btnExportCsv: document.getElementById('btn-export-csv'),
         btnReportCsv: document.getElementById('btn-report-csv'),
-        btnExportExcel: document.getElementById('btn-export-excel'),
-        btnPrintReport: document.getElementById('btn-print-report'),
         btnReportPrint: document.getElementById('btn-report-print'),
 
-        // Detail Modal
+        // Tab 3: Inventory
+        invImportInput: document.getElementById('inv-import-input'),
+        btnInvTemplate: document.getElementById('btn-inv-template'),
+        btnInvImport: document.getElementById('btn-inv-import'),
+        btnInvAdd: document.getElementById('btn-inv-add'),
+        invSearch: document.getElementById('inv-search'),
+        invFilterLow: document.getElementById('inv-filter-low'),
+        inventoryTbody: document.getElementById('inventory-tbody'),
+
+        // Tab 4: Projects
+        btnProjAdd: document.getElementById('btn-proj-add'),
+        projSearch: document.getElementById('proj-search'),
+        projectsTbody: document.getElementById('projects-tbody'),
+
+        // Header buttons
+        btnExportCsv: document.getElementById('btn-export-csv'),
+        btnExportExcel: document.getElementById('btn-export-excel'),
+        btnPrintReport: document.getElementById('btn-print-report'),
+
+        // Modals
         detailModal: document.getElementById('detail-modal'),
         detailModalTitle: document.getElementById('detail-modal-title'),
         detailModalBody: document.getElementById('detail-modal-body'),
         btnCloseDetailModal: document.getElementById('btn-close-detail-modal'),
         btnCloseDetailModalBottom: document.getElementById('btn-close-detail-modal-bottom'),
 
-        // Delete Modal
+        invModal: document.getElementById('inv-modal'),
+        invModalTitle: document.getElementById('inv-modal-title'),
+        invForm: document.getElementById('inv-form'),
+        invEditOriginalCode: document.getElementById('inv-edit-original-code'),
+        invCode: document.getElementById('inv-code'),
+        invUnit: document.getElementById('inv-unit'),
+        invName: document.getElementById('inv-name'),
+        invCategory: document.getElementById('inv-category'),
+        invInitStock: document.getElementById('inv-init-stock'),
+        invMinStock: document.getElementById('inv-min-stock'),
+        btnCloseInvModal: document.getElementById('btn-close-inv-modal'),
+        btnCancelInvModal: document.getElementById('btn-cancel-inv-modal'),
+
+        projModal: document.getElementById('proj-modal'),
+        projForm: document.getElementById('proj-form'),
+        projJobId: document.getElementById('proj-job-id'),
+        projTank: document.getElementById('proj-tank'),
+        projCompany: document.getElementById('proj-company'),
+        projName: document.getElementById('proj-name'),
+        projQty: document.getElementById('proj-qty'),
+        projPo: document.getElementById('proj-po'),
+        btnCloseProjModal: document.getElementById('btn-close-proj-modal'),
+        btnCancelProjModal: document.getElementById('btn-cancel-proj-modal'),
+
         deleteModal: document.getElementById('delete-modal'),
+        deleteModalTitle: document.getElementById('delete-modal-title'),
         deleteModalDesc: document.getElementById('delete-modal-desc'),
         btnCancelDelete: document.getElementById('btn-cancel-delete'),
         btnConfirmDelete: document.getElementById('btn-confirm-delete'),
 
-        // API Key Modal
         btnOpenApiModal: document.getElementById('btn-open-api-modal'),
         apiKeyModal: document.getElementById('api-key-modal'),
         inputGeminiApiKey: document.getElementById('input-gemini-api-key'),
@@ -1002,30 +1142,27 @@
       };
 
       // =====================================================================
-      // UTILITAS & TOAST
+      // UTILITAS
       // =====================================================================
       function showToast(message, type = 'info') {
-        const styleMap = {
-          success: 'bg-emerald-900 text-emerald-50 border-emerald-700',
-          error: 'bg-rose-900 text-rose-50 border-rose-700',
-          warning: 'bg-amber-950 text-amber-100 border-amber-700',
-          info: 'bg-slate-900 text-slate-100 border-slate-700'
+        const colors = {
+          success: 'bg-emerald-900/95 text-emerald-100 border-emerald-700',
+          error: 'bg-rose-900/95 text-rose-100 border-rose-700',
+          warning: 'bg-amber-900/95 text-amber-100 border-amber-700',
+          info: 'bg-[#1f2937] text-[#f1f5f9] border-[#334155]'
         };
-
-        const toast = document.createElement('div');
-        toast.className = `pointer-events-auto border rounded-xl px-4 py-3 text-xs sm:text-sm font-medium shadow-lg transition transform duration-200 ${styleMap[type] || styleMap.info}`;
-        toast.textContent = message;
-        dom.toastContainer.appendChild(toast);
-
+        const el = document.createElement('div');
+        el.className = `border rounded-xl px-4 py-3 text-xs sm:text-sm font-medium shadow-xl transition ${colors[type] || colors.info}`;
+        el.textContent = message;
+        dom.toastContainer.appendChild(el);
         setTimeout(() => {
-          toast.style.opacity = '0';
-          toast.style.transform = 'translateY(8px)';
-          setTimeout(() => toast.remove(), 220);
-        }, 3600);
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 220);
+        }, 3500);
       }
 
-      function escapeHtml(value) {
-        return String(value ?? '')
+      function escapeHtml(val) {
+        return String(val ?? '')
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;')
@@ -1033,41 +1170,31 @@
           .replace(/'/g, '&#39;');
       }
 
-      function formatNumber(num) {
-        const n = Number(num) || 0;
-        return new Intl.NumberFormat('id-ID', {
-          maximumFractionDigits: 2
-        }).format(n);
+      function formatNumber(n) {
+        return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(n) || 0);
       }
 
-      function getEffectiveApiKey() {
+      function getApiKey() {
         try {
-          const saved = localStorage.getItem(STORAGE_KEYS.API_KEY);
-          if (saved && saved.trim()) return saved.trim();
-        } catch (err) {
-          // Abaikan error akses localStorage
+          return (localStorage.getItem(STORAGE_KEYS.API_KEY) || '').trim();
+        } catch {
+          return '';
         }
-        return DEFAULT_CONFIGURED_API_KEY.trim();
       }
 
       function updateApiKeyBadge() {
-        const key = getEffectiveApiKey();
-        if (key) {
-          dom.apiKeyStatusLabel.textContent = 'API Key Aktif';
-        } else {
-          dom.apiKeyStatusLabel.textContent = 'Atur API Key';
-        }
+        dom.apiKeyStatusLabel.textContent = getApiKey() ? 'API Key Aktif' : 'Atur API Key';
       }
 
-      function setAiStatusBox(message, variant = 'info') {
-        const variantClasses = {
-          info: 'bg-sky-50 text-sky-900 border-sky-200',
-          success: 'bg-emerald-50 text-emerald-900 border-emerald-200',
-          warning: 'bg-amber-50 text-amber-900 border-amber-200',
-          error: 'bg-rose-50 text-rose-900 border-rose-200'
+      function setAiStatusBox(html, variant = 'info') {
+        const styles = {
+          info: 'bg-blue-500/10 text-blue-200 border-blue-500/30',
+          success: 'bg-emerald-500/10 text-emerald-200 border-emerald-500/30',
+          warning: 'bg-amber-500/10 text-amber-200 border-amber-500/30',
+          error: 'bg-rose-500/10 text-rose-200 border-rose-500/30'
         };
-        dom.aiStatusBox.className = `rounded-xl p-3.5 text-xs sm:text-sm border ${variantClasses[variant] || variantClasses.info}`;
-        dom.aiStatusBox.innerHTML = message;
+        dom.aiStatusBox.className = `rounded-xl p-3.5 text-xs sm:text-sm border ${styles[variant] || styles.info}`;
+        dom.aiStatusBox.innerHTML = html;
         dom.aiStatusBox.classList.remove('hidden');
       }
 
@@ -1077,315 +1204,294 @@
       }
 
       // =====================================================================
-      // PERSISTENSI LOCALSTORAGE
+      // LOCALSTORAGE LOAD & SAVE
       // =====================================================================
-      function loadRecords() {
+      function readJsonStorage(key, fallbackFn) {
         try {
-          const raw = localStorage.getItem(STORAGE_KEYS.RECORDS);
+          const raw = localStorage.getItem(key);
           if (!raw) {
-            const seeded = createSeedRecords();
-            saveRecords(seeded);
-            return seeded;
+            const val = fallbackFn();
+            localStorage.setItem(key, JSON.stringify(val));
+            return val;
           }
           const parsed = JSON.parse(raw);
-          return Array.isArray(parsed) ? parsed : [];
-        } catch (err) {
-          showToast('Gagal membaca data tersimpan, memuat data awal.', 'warning');
-          return createSeedRecords();
+          return Array.isArray(parsed) ? parsed : fallbackFn();
+        } catch {
+          return fallbackFn();
         }
       }
 
-      function saveRecords(recordsList) {
+      function saveJsonStorage(key, val) {
         try {
-          localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(recordsList));
-        } catch (err) {
-          showToast('Penyimpanan penuh atau diblokir browser.', 'error');
+          localStorage.setItem(key, JSON.stringify(val));
+        } catch {
+          showToast('Penyimpanan browser penuh atau diblokir.', 'error');
         }
       }
 
       // =====================================================================
-      // NAVIGASI TAB
+      // AUTO-GENERATE NO. TTB & NO. REF SPB
       // =====================================================================
-      function switchTab(tabName) {
-        state.activeTab = tabName;
-        const isRecord = tabName === 'record';
-
-        dom.tabPanelRecord.classList.toggle('hidden', !isRecord);
-        dom.tabPanelReport.classList.toggle('hidden', isRecord);
-
-        dom.tabBtnRecord.setAttribute('aria-selected', String(isRecord));
-        dom.tabBtnReport.setAttribute('aria-selected', String(!isRecord));
-
-        if (isRecord) {
-          dom.tabBtnRecord.className = 'flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-semibold bg-slate-900 text-white shadow-sm transition cursor-pointer';
-          dom.tabBtnReport.className = 'flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-semibold text-slate-700 hover:bg-white/70 transition cursor-pointer';
-        } else {
-          dom.tabBtnReport.className = 'flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-semibold bg-slate-900 text-white shadow-sm transition cursor-pointer';
-          dom.tabBtnRecord.className = 'flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-semibold text-slate-700 hover:bg-white/70 transition cursor-pointer';
-          renderReportTab();
-        }
-      }
-
-      // =====================================================================
-      // KPI & RINGKASAN
-      // =====================================================================
-      function updateKpis() {
-        const today = getTodayISO();
-        const todayRecords = state.records.filter((r) => r.tanggalDatang === today);
-
-        let totalItemRows = 0;
-        let totalQtySum = 0;
-        let openPartialCount = 0;
+      function generateNextTtbNumber(dateStr) {
+        const d = (dateStr && /^\d{4}-\d{2}/.test(dateStr)) ? dateStr : getTodayISO();
+        const yyyy = d.slice(0, 4);
+        const mm = d.slice(5, 7);
+        const prefix = `TTB-TWS/${yyyy}-${mm}-`;
+        let maxSeq = 0;
 
         state.records.forEach((rec) => {
-          const items = Array.isArray(rec.items) ? rec.items : [];
-          totalItemRows += items.length;
-          items.forEach((it) => {
-            totalQtySum += Number(it.qtyDatang) || 0;
-          });
-          if (rec.status === 'Parsial' || rec.status === 'Cek Fisik') {
-            openPartialCount += 1;
+          const no = String(rec.noTtb || '').trim();
+          if (no.startsWith(prefix)) {
+            const suffix = parseInt(no.slice(prefix.length), 10);
+            if (!Number.isNaN(suffix) && suffix > maxSeq) maxSeq = suffix;
           }
         });
 
-        dom.kpiTodayCount.textContent = String(todayRecords.length);
-        dom.kpiTodayDateLabel.textContent = `dokumen (${today})`;
-        dom.kpiTotalItems.textContent = String(totalItemRows);
-        dom.kpiTotalQtyLabel.textContent = `total qty: ${formatNumber(totalQtySum)}`;
-        dom.kpiOpenPartial.textContent = String(openPartialCount);
-        dom.tabLogBadge.textContent = String(state.records.length);
+        return `${prefix}${String(maxSeq + 1).padStart(3, '0')}`;
+      }
+
+      function generateNextSpbNumber(jobId, dateStr) {
+        const cleanJob = (jobId || 'STOCK').trim();
+        const d = (dateStr && /^\d{4}/.test(dateStr)) ? dateStr : getTodayISO();
+        const yyyy = d.slice(0, 4);
+        const prefix = `${cleanJob}-SPB-${yyyy}-`;
+        let maxSeq = 0;
+
+        state.records.forEach((rec) => {
+          const no = String(rec.noSpb || '').trim();
+          if (no.startsWith(prefix)) {
+            const suffix = parseInt(no.slice(prefix.length), 10);
+            if (!Number.isNaN(suffix) && suffix > maxSeq) maxSeq = suffix;
+          }
+        });
+
+        return `${prefix}${String(maxSeq + 1).padStart(3, '0')}`;
       }
 
       // =====================================================================
-      // TABEL ITEM DINAMIS PADA FORM
+      // HITUNG TOTAL INCOMING PER ITEM CODE DARI LOG
       // =====================================================================
-      function createItemRowElement(item = {}) {
-        const tr = document.createElement('tr');
-        tr.className = 'item-row hover:bg-slate-50/80';
+      function getIncomingTotalsByItemCode() {
+        const map = {};
+        state.records.forEach((rec) => {
+          (rec.items || []).forEach((it) => {
+            const code = String(it.itemCode || '').trim().toUpperCase();
+            if (!code) return;
+            map[code] = (map[code] || 0) + (Number(it.qtyDatang) || 0);
+          });
+        });
+        return map;
+      }
 
+      // =====================================================================
+      // KPI & TAB NAVIGATION
+      // =====================================================================
+      function updateKpis() {
+        const today = getTodayISO();
+        const todayDocs = state.records.filter((r) => r.tanggalDatang === today).length;
+        let totalRows = 0;
+        let totalQty = 0;
+        state.records.forEach((r) => {
+          const items = r.items || [];
+          totalRows += items.length;
+          items.forEach((it) => { totalQty += Number(it.qtyDatang) || 0; });
+        });
+
+        const incomingMap = getIncomingTotalsByItemCode();
+        let lowStockCount = 0;
+        state.inventory.forEach((inv) => {
+          const inc = incomingMap[String(inv.itemCode).toUpperCase()] || 0;
+          const endStock = (Number(inv.stokAwal) || 0) + inc;
+          if (endStock <= (Number(inv.minStock) || 0)) lowStockCount += 1;
+        });
+
+        dom.kpiTodayCount.textContent = String(todayDocs);
+        dom.kpiTodayDateLabel.textContent = today;
+        dom.kpiTotalItems.textContent = String(totalRows);
+        dom.kpiTotalQtyLabel.textContent = `total qty: ${formatNumber(totalQty)}`;
+        dom.kpiTotalProjects.textContent = String(state.projects.length);
+        dom.kpiTotalInventory.textContent = String(state.inventory.length);
+        dom.kpiLowStockLabel.textContent = `${lowStockCount} low stock`;
+
+        dom.badgeLogCount.textContent = String(state.records.length);
+        dom.badgeInvCount.textContent = String(state.inventory.length);
+        dom.badgeProjCount.textContent = String(state.projects.length);
+      }
+
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        document.querySelectorAll('.tab-panel').forEach((panel) => {
+          panel.classList.toggle('hidden', panel.id !== `tab-panel-${tabName}`);
+        });
+        document.querySelectorAll('.tab-nav-btn').forEach((btn) => {
+          const active = btn.getAttribute('data-tab') === tabName;
+          if (active) {
+            btn.className = 'tab-nav-btn flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap bg-[#3b82f6] text-white shadow-sm transition cursor-pointer';
+          } else {
+            btn.className = 'tab-nav-btn flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap text-[#94a3b8] hover:bg-[#273549] hover:text-[#f1f5f9] transition cursor-pointer';
+          }
+        });
+        if (tabName === 'report') renderReportTab();
+        if (tabName === 'inventory') renderInventoryTab();
+        if (tabName === 'projects') renderProjectsTab();
+      }
+
+      // =====================================================================
+      // DROPDOWN PROJECT & DATALIST INVENTORY
+      // =====================================================================
+      function syncProjectDropdowns() {
+        const currentSelected = dom.fieldProjectSelect.value;
+        dom.fieldProjectSelect.innerHTML = '';
+        state.projects.forEach((p) => {
+          const opt = document.createElement('option');
+          opt.value = p.jobId;
+          opt.textContent = `${p.jobId} — ${p.company}`;
+          if (p.jobId === currentSelected) opt.selected = true;
+          dom.fieldProjectSelect.appendChild(opt);
+        });
+        updateSelectedProjectBanner();
+      }
+
+      function updateSelectedProjectBanner() {
+        const jobId = dom.fieldProjectSelect.value;
+        const proj = state.projects.find((p) => p.jobId === jobId);
+        if (!proj) {
+          dom.selectedProjectBanner.classList.add('hidden');
+          return;
+        }
+        dom.selectedProjectText.textContent = `${proj.jobId} | ${proj.company} — ${proj.projectName} (${proj.tankType})`;
+        dom.selectedProjectPo.textContent = proj.noPo && proj.noPo !== '-' ? `PO Ref: ${proj.noPo}` : '';
+        dom.selectedProjectBanner.classList.remove('hidden');
+      }
+
+      function syncInventoryDatalist() {
+        dom.inventoryCodeDatalist.innerHTML = state.inventory
+          .map((inv) => `<option value="${escapeHtml(inv.itemCode)}">${escapeHtml(inv.namaBarang)} (${escapeHtml(inv.satuan)})</option>`)
+          .join('');
+      }
+
+      // =====================================================================
+      // TABEL ITEM DINAMIS (TAB 1)
+      // =====================================================================
+      function createItemRow(item = {}) {
+        const tr = document.createElement('tr');
+        tr.className = 'item-row hover:bg-[#1f2937]/40';
         tr.innerHTML = `
-          <td class="px-3 py-2 text-xs font-semibold text-slate-500 row-number">1</td>
+          <td class="px-3 py-2 text-xs font-semibold text-[#94a3b8] row-number">1</td>
           <td class="px-3 py-2">
-            <input
-              type="text"
-              class="item-code w-full rounded-md border border-slate-300 px-2.5 py-2 text-xs sm:text-sm text-slate-900 focus:border-amber-500 outline-none"
-              placeholder="cth. A0101"
-              value="${escapeHtml(item.itemCode || '')}"
-            />
+            <input type="text" list="inventory-code-datalist" class="item-code w-full rounded-lg bg-[#1f2937] border border-[#334155] px-2.5 py-2 text-xs sm:text-sm text-[#f1f5f9] font-mono outline-none focus:border-[#3b82f6]" placeholder="A0001" value="${escapeHtml(item.itemCode || '')}" />
           </td>
           <td class="px-3 py-2">
-            <input
-              type="text"
-              class="item-name w-full rounded-md border border-slate-300 px-2.5 py-2 text-xs sm:text-sm text-slate-900 focus:border-amber-500 outline-none"
-              placeholder="Nama barang / spesifikasi"
-              value="${escapeHtml(item.namaBarang || '')}"
-            />
+            <input type="text" class="item-name w-full rounded-lg bg-[#1f2937] border border-[#334155] px-2.5 py-2 text-xs sm:text-sm text-[#f1f5f9] outline-none focus:border-[#3b82f6]" placeholder="Nama barang / spesifikasi" value="${escapeHtml(item.namaBarang || '')}" />
           </td>
           <td class="px-3 py-2">
-            <input
-              type="number"
-              step="any"
-              min="0"
-              class="item-qty w-full rounded-md border border-slate-300 px-2.5 py-2 text-xs sm:text-sm text-slate-900 focus:border-amber-500 outline-none"
-              placeholder="0"
-              value="${item.qtyDatang !== undefined && item.qtyDatang !== null ? escapeHtml(item.qtyDatang) : ''}"
-            />
+            <input type="number" step="any" min="0" class="item-qty w-full rounded-lg bg-[#1f2937] border border-[#334155] px-2.5 py-2 text-xs sm:text-sm text-[#f1f5f9] outline-none focus:border-[#3b82f6]" placeholder="0" value="${item.qtyDatang !== undefined && item.qtyDatang !== null ? escapeHtml(item.qtyDatang) : ''}" />
           </td>
           <td class="px-3 py-2">
-            <input
-              type="text"
-              class="item-unit w-full rounded-md border border-slate-300 px-2.5 py-2 text-xs sm:text-sm text-slate-900 focus:border-amber-500 outline-none"
-              placeholder="PCS / SET / KG"
-              value="${escapeHtml(item.satuan || 'PCS')}"
-            />
+            <input type="text" class="item-unit w-full rounded-lg bg-[#1f2937] border border-[#334155] px-2.5 py-2 text-xs sm:text-sm text-[#f1f5f9] outline-none focus:border-[#3b82f6]" placeholder="PCS" value="${escapeHtml(item.satuan || 'PCS')}" />
           </td>
           <td class="px-3 py-2">
-            <input
-              type="text"
-              class="item-remarks w-full rounded-md border border-slate-300 px-2.5 py-2 text-xs sm:text-sm text-slate-900 focus:border-amber-500 outline-none"
-              placeholder="Keterangan / catatan fisik"
-              value="${escapeHtml(item.remarks || '')}"
-            />
+            <input type="text" class="item-remarks w-full rounded-lg bg-[#1f2937] border border-[#334155] px-2.5 py-2 text-xs sm:text-sm text-[#f1f5f9] outline-none focus:border-[#3b82f6]" placeholder="Catatan" value="${escapeHtml(item.remarks || '')}" />
           </td>
           <td class="px-3 py-2 text-center">
-            <button
-              type="button"
-              class="btn-remove-row w-8 h-8 rounded-lg text-rose-600 hover:bg-rose-50 hover:text-rose-700 font-bold inline-flex items-center justify-center cursor-pointer"
-              title="Hapus baris"
-              aria-label="Hapus baris item"
-            >
-              ✕
-            </button>
+            <button type="button" class="btn-remove-row w-8 h-8 rounded-lg text-rose-400 hover:bg-rose-500/15 font-bold cursor-pointer" title="Hapus baris">✕</button>
           </td>
         `;
 
-        tr.querySelector('.item-qty').addEventListener('input', refreshItemRowNumbersAndTotals);
+        const codeInput = tr.querySelector('.item-code');
+        const nameInput = tr.querySelector('.item-name');
+        const unitInput = tr.querySelector('.item-unit');
+        const qtyInput = tr.querySelector('.item-qty');
+
+        // Autocomplete nama barang & satuan dari Master Inventory saat Item Code dipilih
+        codeInput.addEventListener('change', () => {
+          const val = codeInput.value.trim().toUpperCase();
+          const match = state.inventory.find((inv) => String(inv.itemCode).toUpperCase() === val);
+          if (match) {
+            if (!nameInput.value.trim()) nameInput.value = match.namaBarang;
+            unitInput.value = match.satuan;
+          }
+        });
+
+        qtyInput.addEventListener('input', refreshItemTotals);
         tr.querySelector('.btn-remove-row').addEventListener('click', () => {
-          const totalRows = dom.itemsTableBody.querySelectorAll('.item-row').length;
-          if (totalRows <= 1) {
-            // Kosongkan baris terakhir agar form selalu punya minimal 1 baris siap isi
-            tr.querySelector('.item-code').value = '';
-            tr.querySelector('.item-name').value = '';
-            tr.querySelector('.item-qty').value = '';
-            tr.querySelector('.item-unit').value = 'PCS';
+          if (dom.itemsTableBody.querySelectorAll('.item-row').length <= 1) {
+            codeInput.value = '';
+            nameInput.value = '';
+            qtyInput.value = '';
+            unitInput.value = 'PCS';
             tr.querySelector('.item-remarks').value = '';
-            refreshItemRowNumbersAndTotals();
+            refreshItemTotals();
             return;
           }
           tr.remove();
-          refreshItemRowNumbersAndTotals();
+          refreshItemTotals();
         });
 
         return tr;
       }
 
-      function refreshItemRowNumbersAndTotals() {
+      function refreshItemTotals() {
         const rows = Array.from(dom.itemsTableBody.querySelectorAll('.item-row'));
-        let sumQty = 0;
-
-        rows.forEach((row, idx) => {
-          const numCell = row.querySelector('.row-number');
-          if (numCell) numCell.textContent = String(idx + 1);
-          const qtyVal = parseFloat(row.querySelector('.item-qty')?.value);
-          if (!Number.isNaN(qtyVal) && qtyVal > 0) {
-            sumQty += qtyVal;
-          }
+        let sum = 0;
+        rows.forEach((row, i) => {
+          row.querySelector('.row-number').textContent = String(i + 1);
+          const q = parseFloat(row.querySelector('.item-qty').value);
+          if (!Number.isNaN(q) && q > 0) sum += q;
         });
-
         dom.formTotalRows.textContent = String(rows.length);
-        dom.formTotalQty.textContent = formatNumber(sumQty);
+        dom.formTotalQty.textContent = formatNumber(sum);
       }
 
-      function setFormItems(itemsArray) {
+      function setFormItems(arr) {
         dom.itemsTableBody.innerHTML = '';
-        const list = Array.isArray(itemsArray) && itemsArray.length > 0 ? itemsArray : [{}];
-        list.forEach((item) => {
-          dom.itemsTableBody.appendChild(createItemRowElement(item));
+        (Array.isArray(arr) && arr.length ? arr : [{}]).forEach((it) => {
+          dom.itemsTableBody.appendChild(createItemRow(it));
         });
-        refreshItemRowNumbersAndTotals();
+        refreshItemTotals();
       }
 
       function getFormItems() {
-        const rows = Array.from(dom.itemsTableBody.querySelectorAll('.item-row'));
-        return rows
+        return Array.from(dom.itemsTableBody.querySelectorAll('.item-row'))
           .map((row) => ({
-            itemCode: row.querySelector('.item-code')?.value.trim() || '',
-            namaBarang: row.querySelector('.item-name')?.value.trim() || '',
-            qtyDatang: parseFloat(row.querySelector('.item-qty')?.value) || 0,
-            satuan: row.querySelector('.item-unit')?.value.trim() || 'PCS',
-            remarks: row.querySelector('.item-remarks')?.value.trim() || ''
+            itemCode: row.querySelector('.item-code').value.trim().toUpperCase(),
+            namaBarang: row.querySelector('.item-name').value.trim(),
+            qtyDatang: parseFloat(row.querySelector('.item-qty').value) || 0,
+            satuan: row.querySelector('.item-unit').value.trim() || 'PCS',
+            remarks: row.querySelector('.item-remarks').value.trim()
           }))
-          .filter((it) => it.namaBarang !== '' || it.itemCode !== '' || it.qtyDatang > 0 || it.remarks !== '');
+          .filter((it) => it.itemCode || it.namaBarang || it.qtyDatang > 0);
       }
 
-      function resetFormToDefault() {
+      function resetIncomingForm() {
         dom.incomingForm.reset();
-        dom.fieldTanggalDatang.value = getTodayISO();
+        const today = getTodayISO();
+        dom.fieldTanggalDatang.value = today;
+        dom.fieldNoTtb.value = generateNextTtbNumber(today);
         dom.fieldStatus.value = 'Lengkap';
-        setFormItems([
-          { itemCode: '', namaBarang: '', qtyDatang: '', satuan: 'PCS', remarks: '' }
-        ]);
+        if (state.projects.length > 0) {
+          dom.fieldProjectSelect.value = state.projects[0].jobId;
+          dom.fieldNoSpb.value = generateNextSpbNumber(state.projects[0].jobId, today);
+        }
+        updateSelectedProjectBanner();
+        setFormItems([{ satuan: 'PCS' }]);
       }
 
       // =====================================================================
-      // POPULATE FORM DARI DATA TERSTRUKTUR (AI ATAU SAMPLE DOC)
+      // FOTO & GEMINI 3.5 FLASH-LITE VISION AUTOFILL
       // =====================================================================
-      function populateFormFromExtractedData(data) {
-        if (!data || typeof data !== 'object') return;
-
-        if (data.tanggalDatang) {
-          // Validasi format YYYY-MM-DD
-          const dateMatch = String(data.tanggalDatang).match(/^\d{4}-\d{2}-\d{2}$/);
-          if (dateMatch) {
-            dom.fieldTanggalDatang.value = data.tanggalDatang;
-          }
-        }
-        if (data.noTtb) dom.fieldNoTtb.value = String(data.noTtb).trim();
-        if (data.noPo) dom.fieldNoPo.value = String(data.noPo).trim();
-        if (data.noSj) dom.fieldNoSj.value = String(data.noSj).trim();
-        if (data.supplier) dom.fieldSupplier.value = String(data.supplier).trim();
-        if (data.project) dom.fieldProject.value = String(data.project).trim();
-        if (data.penerima) dom.fieldPenerima.value = String(data.penerima).trim();
-
-        const allowedStatus = ['Lengkap', 'Parsial', 'Cek Fisik'];
-        if (data.status && allowedStatus.includes(data.status)) {
-          dom.fieldStatus.value = data.status;
-        }
-
-        if (Array.isArray(data.items) && data.items.length > 0) {
-          setFormItems(data.items);
-        }
-      }
-
-      // =====================================================================
-      // SAMPLE DOC AUTOFILL (PENGUJIAN CEPAT TANPA FOTO / API KEY)
-      // =====================================================================
-      function runSampleDocAutofill() {
-        const samplePayload = {
-          tanggalDatang: getTodayISO(),
-          noTtb: 'TTB-TWS/2026-12-019',
-          noPo: 'PO-2904 / SPB-2026-119',
-          noSj: 'SJ-GDI-7721',
-          supplier: 'PT GIKEN DYNAMIKA INDONESIA',
-          project: '10169 - FRP 18 M3 CILEGON',
-          penerima: 'Ilham Ghiffari',
-          status: 'Parsial',
-          items: [
-            {
-              itemCode: 'F0112',
-              namaBarang: 'PUMP CENTRIFUGAL STAINLESS STEEL 3HP 380V',
-              qtyDatang: 2,
-              satuan: 'UNIT',
-              remarks: 'Unit pompa tiba lengkap dengan manual book'
-            },
-            {
-              itemCode: 'F0118',
-              namaBarang: 'PRESSURE GAUGE GLYCERIN 0-10 BAR 1/4" NPT',
-              qtyDatang: 6,
-              satuan: 'PCS',
-              remarks: 'Sisa 4 pcs menyusul minggu depan'
-            },
-            {
-              itemCode: 'G0045',
-              namaBarang: 'SEALANT SILICONE NETRAL CLEAR 300ML',
-              qtyDatang: 24,
-              satuan: 'BOTOL',
-              remarks: 'Dalam kondisi segel utuh'
-            }
-          ]
-        };
-
-        populateFormFromExtractedData(samplePayload);
-        setAiStatusBox(
-          '<strong>Sample Doc Autofill berhasil diterapkan.</strong> Silakan periksa atau sesuaikan field form sebelum menyimpannya ke Daily Incoming Log.',
-          'success'
-        );
-        showToast('Sample Doc Autofill terpasang ke form.', 'success');
-      }
-
-      // =====================================================================
-      // FOTO / KAMERA & KOMPRESI RINGAN
-      // =====================================================================
-      function handleSelectedImageFile(file) {
-        if (!file) return;
-        if (!file.type || !file.type.startsWith('image/')) {
-          showToast('Harap pilih file gambar (JPG, PNG, WEBP, dll).', 'error');
+      function handleImageFile(file) {
+        if (!file || !file.type.startsWith('image/')) {
+          showToast('Pilih file gambar yang valid (JPG/PNG/WEBP).', 'error');
           return;
         }
-
         const reader = new FileReader();
-        reader.onload = (event) => {
-          const rawDataUrl = event.target?.result;
-          if (!rawDataUrl) return;
-
-          // Kompresi ringan menggunakan canvas agar ukuran base64 efisien saat dikirim ke Gemini
+        reader.onload = (e) => {
           const img = new Image();
           img.onload = () => {
             try {
               const maxSide = 1400;
-              let width = img.width;
-              let height = img.height;
-
+              let { width, height } = img;
               if (width > maxSide || height > maxSide) {
                 if (width >= height) {
                   height = Math.round((height * maxSide) / width);
@@ -1395,700 +1501,667 @@
                   height = maxSide;
                 }
               }
-
               const canvas = document.createElement('canvas');
               canvas.width = width;
               canvas.height = height;
-              const ctx = canvas.getContext('2d');
-              ctx.drawImage(img, 0, 0, width, height);
-
-              const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
-              const base64Part = compressedDataUrl.split(',')[1] || '';
-
-              state.photoBase64 = base64Part;
+              canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+              const compressed = canvas.toDataURL('image/jpeg', 0.85);
+              state.photoBase64 = compressed.split(',')[1] || '';
               state.photoMimeType = 'image/jpeg';
-              state.photoName = file.name || 'dokumen-kedatangan.jpg';
-
-              dom.imagePreview.src = compressedDataUrl;
-              const kbSize = Math.round((base64Part.length * 3) / 4 / 1024);
-              dom.imageFileMeta.textContent = `${state.photoName} (~${kbSize} KB)`;
+              state.photoName = file.name || 'dokumen.jpg';
+              dom.imagePreview.src = compressed;
+              const kb = Math.round((state.photoBase64.length * 3) / 4 / 1024);
+              dom.imageFileMeta.textContent = `${state.photoName} (~${kb} KB)`;
               dom.uploadPlaceholder.classList.add('hidden');
               dom.imagePreviewWrapper.classList.remove('hidden');
               hideAiStatusBox();
               showToast('Foto siap diproses AI Autofill.', 'info');
-            } catch (err) {
-              // Fallback tanpa kompresi jika canvas gagal
-              const base64Part = String(rawDataUrl).split(',')[1] || '';
-              state.photoBase64 = base64Part;
-              state.photoMimeType = file.type;
-              state.photoName = file.name || 'dokumen-kedatangan.jpg';
-              dom.imagePreview.src = rawDataUrl;
-              dom.imageFileMeta.textContent = state.photoName;
-              dom.uploadPlaceholder.classList.add('hidden');
-              dom.imagePreviewWrapper.classList.remove('hidden');
+            } catch {
+              showToast('Gagal mengompresi gambar.', 'error');
             }
           };
-          img.onerror = () => {
-            showToast('Gagal memuat preview gambar.', 'error');
-          };
-          img.src = rawDataUrl;
-        };
-        reader.onerror = () => {
-          showToast('Gagal membaca file gambar.', 'error');
+          img.src = e.target.result;
         };
         reader.readAsDataURL(file);
       }
 
-      function clearSelectedImage() {
+      function clearImage() {
         state.photoBase64 = '';
         state.photoMimeType = '';
         state.photoName = '';
         dom.cameraInput.value = '';
         dom.galleryInput.value = '';
         dom.imagePreview.src = '';
-        dom.imageFileMeta.textContent = '';
         dom.imagePreviewWrapper.classList.add('hidden');
         dom.uploadPlaceholder.classList.remove('hidden');
       }
 
-      // =====================================================================
-      // GEMINI 2.5 FLASH VISION AUTOFILL
-      // =====================================================================
-      function setAnalyzingState(isLoading) {
-        state.isAnalyzing = isLoading;
-        dom.btnRunAiAutofill.disabled = isLoading;
-        dom.aiBtnIcon.textContent = isLoading ? '⏳' : '✨';
-        dom.aiBtnText.textContent = isLoading
-          ? 'Menganalisis Dokumen dengan Gemini...'
-          : 'Jalankan AI Autofill (Gemini 2.5 Flash)';
-      }
-
-      async function fetchWithBackoff(url, options, maxRetries = 3) {
-        let delayMs = 1000;
-        let lastError = null;
-
-        for (let attempt = 0; attempt <= maxRetries; attempt++) {
-          try {
-            const response = await fetch(url, options);
-            if (response.status === 429 || response.status >= 500) {
-              if (attempt < maxRetries) {
-                await new Promise((res) => setTimeout(res, delayMs));
-                delayMs *= 2;
-                continue;
-              }
-            }
-            return response;
-          } catch (err) {
-            lastError = err;
-            if (attempt < maxRetries) {
-              await new Promise((res) => setTimeout(res, delayMs));
-              delayMs *= 2;
-              continue;
-            }
-            throw lastError;
-          }
-        }
-      }
-
-      async function runGeminiVisionAutofill() {
+      async function runGeminiAutofill() {
         if (!state.photoBase64) {
-          setAiStatusBox(
-            '<strong>Belum ada foto.</strong> Silakan ambil foto atau unggah gambar dokumen terlebih dahulu, atau klik <strong>Sample Doc Autofill</strong> untuk mencoba form.',
-            'warning'
-          );
-          showToast('Unggah atau ambil foto dokumen dulu ya.', 'warning');
+          setAiStatusBox('<strong>Belum ada foto.</strong> Unggah atau ambil foto dokumen terlebih dahulu, atau gunakan tombol <strong>Sample Doc Autofill</strong>.', 'warning');
           return;
         }
-
-        const apiKey = getEffectiveApiKey();
+        const apiKey = getApiKey();
         if (!apiKey) {
-          setAiStatusBox(
-            '<strong>Gemini API Key belum diatur.</strong> Klik tombol <strong>API Key AI</strong> di bagian atas untuk memasukkan key, atau lanjutkan pengisian manual / gunakan <strong>Sample Doc Autofill</strong>.',
-            'warning'
-          );
-          openApiKeyModal();
+          setAiStatusBox('<strong>API Key Gemini belum diatur.</strong> Klik tombol <strong>API Key Gemini</strong> di header untuk memasukkan key dari Google AI Studio.', 'warning');
+          dom.apiKeyModal.classList.remove('hidden');
           return;
         }
 
-        setAnalyzingState(true);
-        setAiStatusBox('Sedang membaca teks & tabel barang pada foto menggunakan <strong>gemini-2.5-flash</strong>...', 'info');
+        state.isAnalyzing = true;
+        dom.btnRunAiAutofill.disabled = true;
+        dom.aiBtnIcon.textContent = '⏳';
+        dom.aiBtnText.textContent = 'Menganalisis dengan Gemini 3.5 Flash-Lite...';
+        setAiStatusBox('Membaca teks &amp; tabel barang dari foto menggunakan <strong>gemini-3.5-flash-lite</strong>...', 'info');
 
-        const promptText = `Anda adalah asisten administrasi gudang & purchasing PT. Tiger Water Solutions di Cikarang.
-Ekstrak informasi kedatangan barang dari gambar dokumen (Surat Jalan, TTB, Delivery Order, Invoice/Packing List, atau label barang).
-Kembalikan HANYA objek JSON valid tanpa markdown fence (\`\`\`), dengan struktur persis berikut:
+        const prompt = `Ekstrak data kedatangan barang dari foto dokumen (Surat Jalan / TTB / DO / Label Barang) PT. Tiger Water Solutions.
+Kembalikan HANYA JSON valid tanpa markdown fence:
 {
   "tanggalDatang": "YYYY-MM-DD",
-  "noTtb": "string",
   "noPo": "string",
   "noSj": "string",
   "supplier": "string",
-  "project": "string",
+  "projectHint": "string",
   "penerima": "string",
   "status": "Lengkap" | "Parsial" | "Cek Fisik",
   "items": [
-    {
-      "itemCode": "string",
-      "namaBarang": "string",
-      "qtyDatang": number,
-      "satuan": "string",
-      "remarks": "string"
-    }
+    { "itemCode": "string", "namaBarang": "string", "qtyDatang": number, "satuan": "string", "remarks": "string" }
   ]
-}
-Jika ada field yang tidak terlihat pada gambar, isi dengan string kosong "" atau 0 untuk qtyDatang. Jika status tidak jelas, gunakan "Lengkap".`;
+}`;
 
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-        const payload = {
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                { text: promptText },
-                {
-                  inline_data: {
-                    mime_type: state.photoMimeType || 'image/jpeg',
-                    data: state.photoBase64
-                  }
-                }
-              ]
-            }
-          ],
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: 'application/json'
-          }
-        };
-
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
         try {
-          const response = await fetchWithBackoff(endpoint, {
+          const res = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
+            body: JSON.stringify({
+              contents: [{
+                role: 'user',
+                parts: [
+                  { text: prompt },
+                  { inline_data: { mime_type: state.photoMimeType || 'image/jpeg', data: state.photoBase64 } }
+                ]
+              }],
+              generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
+            })
           });
 
-          if (!response.ok) {
-            let errDetail = `HTTP ${response.status}`;
+          if (!res.ok) {
+            let msg = `HTTP ${res.status}`;
             try {
-              const errJson = await response.json();
-              if (errJson?.error?.message) errDetail = errJson.error.message;
-            } catch (_) {
-              // Abaikan error parse body
+              const err = await res.json();
+              if (err?.error?.message) msg = err.error.message;
+            } catch {}
+            throw new Error(msg);
+          }
+
+          const data = await res.json();
+          const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const cleaned = raw.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim();
+          const extracted = JSON.parse(cleaned);
+
+          if (extracted.tanggalDatang && /^\d{4}-\d{2}-\d{2}$/.test(extracted.tanggalDatang)) {
+            dom.fieldTanggalDatang.value = extracted.tanggalDatang;
+            dom.fieldNoTtb.value = generateNextTtbNumber(extracted.tanggalDatang);
+          }
+          if (extracted.noPo) dom.fieldNoPo.value = extracted.noPo;
+          if (extracted.noSj) dom.fieldNoSj.value = extracted.noSj;
+          if (extracted.supplier) dom.fieldSupplier.value = extracted.supplier;
+          if (extracted.penerima) dom.fieldPenerima.value = extracted.penerima;
+          if (['Lengkap', 'Parsial', 'Cek Fisik'].includes(extracted.status)) {
+            dom.fieldStatus.value = extracted.status;
+          }
+
+          // Cocokkan projectHint ke Master Project
+          if (extracted.projectHint) {
+            const hint = String(extracted.projectHint).toLowerCase();
+            const foundProj = state.projects.find((p) =>
+              hint.includes(p.jobId.toLowerCase()) ||
+              hint.includes(p.company.toLowerCase()) ||
+              p.company.toLowerCase().includes(hint)
+            );
+            if (foundProj) {
+              dom.fieldProjectSelect.value = foundProj.jobId;
+              dom.fieldNoSpb.value = generateNextSpbNumber(foundProj.jobId, dom.fieldTanggalDatang.value);
+              updateSelectedProjectBanner();
             }
-            throw new Error(errDetail);
           }
 
-          const result = await response.json();
-          const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-
-          if (!rawText) {
-            throw new Error('Respons Gemini kosong atau tidak memuat teks hasil ekstraksi.');
+          if (Array.isArray(extracted.items) && extracted.items.length > 0) {
+            setFormItems(extracted.items);
           }
 
-          // Bersihkan jika ada blok markdown
-          const cleanedJsonText = rawText
-            .replace(/^```json\s*/i, '')
-            .replace(/^```\s*/i, '')
-            .replace(/\s*```$/i, '')
-            .trim();
-
-          const extracted = JSON.parse(cleanedJsonText);
-          populateFormFromExtractedData(extracted);
-
-          const itemCount = Array.isArray(extracted.items) ? extracted.items.length : 0;
-          setAiStatusBox(
-            `<strong>AI Autofill selesai!</strong> ${itemCount} item berhasil diekstrak ke form. Periksa kembali data sebelum disimpan.`,
-            'success'
-          );
-          showToast('Data berhasil diisi otomatis oleh AI.', 'success');
-        } catch (error) {
-          const safeMsg = escapeHtml(error?.message || 'Terjadi kesalahan saat memanggil Gemini API.');
-          setAiStatusBox(
-            `<strong>AI Autofill gagal (${safeMsg}).</strong> Tidak perlu khawatir—Anda tetap bisa mengisi atau melengkapi form secara manual di sebelah kanan.`,
-            'error'
-          );
+          setAiStatusBox(`<strong>AI Autofill berhasil!</strong> ${extracted.items?.length || 0} item diekstrak ke form. Periksa kembali sebelum simpan.`, 'success');
+          showToast('Form berhasil diisi otomatis oleh Gemini 3.5 Flash-Lite.', 'success');
+        } catch (err) {
+          setAiStatusBox(`<strong>AI Autofill gagal (${escapeHtml(err.message)}).</strong> Silakan lengkapi form secara manual.`, 'error');
           showToast('AI Autofill gagal, silakan isi manual.', 'error');
         } finally {
-          setAnalyzingState(false);
+          state.isAnalyzing = false;
+          dom.btnRunAiAutofill.disabled = false;
+          dom.aiBtnIcon.textContent = '✨';
+          dom.aiBtnText.textContent = 'Jalankan AI Autofill (Gemini 3.5 Flash-Lite)';
         }
       }
 
-      // =====================================================================
-      // SIMPAN RECORD KE DAILY INCOMING LOG
-      // =====================================================================
-      function handleSaveIncoming(event) {
-        event.preventDefault();
+      function runSampleDocAutofill() {
+        const today = getTodayISO();
+        dom.fieldTanggalDatang.value = today;
+        dom.fieldNoTtb.value = generateNextTtbNumber(today);
+        dom.fieldProjectSelect.value = '10187';
+        dom.fieldNoSpb.value = generateNextSpbNumber('10187', today);
+        dom.fieldNoPo.value = 'GDI/GT/1367/-26';
+        dom.fieldNoSj.value = 'SJ-GDI-9910';
+        dom.fieldSupplier.value = 'PT GIKEN DYNAMIKA INDONESIA';
+        dom.fieldPenerima.value = 'Ilham Ghiffari';
+        dom.fieldStatus.value = 'Parsial';
+        updateSelectedProjectBanner();
 
+        setFormItems([
+          { itemCode: 'A0001', namaBarang: 'GALV TANK BOLT & NUT M10 x 25 GRADE 8.8', qtyDatang: 500, satuan: 'PCS', remarks: 'Tiba gelombang 1' },
+          { itemCode: 'A0004', namaBarang: 'RESIN FRP GENERAL PURPOSE', qtyDatang: 5, satuan: 'DRUM', remarks: 'Segel utuh' },
+          { itemCode: 'A0005', namaBarang: 'SEALANT SILICONE NETRAL CLEAR 300ML', qtyDatang: 12, satuan: 'BOTOL', remarks: 'Siap kirim lapangan' }
+        ]);
+        setAiStatusBox('<strong>Sample Doc Autofill diterapkan.</strong> Klik Simpan untuk melihat stok di Tab Master Inventory otomatis bertambah.', 'success');
+        showToast('Sample Doc Autofill terpasang.', 'success');
+      }
+
+      // =====================================================================
+      // SIMPAN RECORD INCOMING
+      // =====================================================================
+      function handleSaveIncoming(e) {
+        e.preventDefault();
         const tanggalDatang = dom.fieldTanggalDatang.value.trim();
         const noTtb = dom.fieldNoTtb.value.trim();
+        const jobId = dom.fieldProjectSelect.value;
+        const proj = state.projects.find((p) => p.jobId === jobId);
+        const noSpb = dom.fieldNoSpb.value.trim();
         const noPo = dom.fieldNoPo.value.trim();
         const noSj = dom.fieldNoSj.value.trim();
         const supplier = dom.fieldSupplier.value.trim();
-        const project = dom.fieldProject.value.trim();
         const penerima = dom.fieldPenerima.value.trim() || 'Ilham Ghiffari';
         const status = dom.fieldStatus.value || 'Lengkap';
         const items = getFormItems();
 
-        if (!tanggalDatang || !noTtb || !supplier || !project) {
-          showToast('Lengkapi field wajib: Tanggal Datang, No. TTB, Supplier, dan Project.', 'error');
+        if (!tanggalDatang || !noTtb || !supplier || !jobId) {
+          showToast('Lengkapi Tanggal Datang, No. TTB, Job ID, dan Supplier.', 'error');
           return;
         }
-
         if (items.length === 0) {
           showToast('Minimal masukkan 1 baris item barang datang.', 'error');
           return;
         }
 
-        const newRecord = {
-          id: `rec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        const record = {
+          id: `rec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           tanggalDatang,
           noTtb,
+          jobId,
+          projectName: proj ? `${proj.company} — ${proj.projectName}` : jobId,
+          noSpb,
           noPo,
           noSj,
           supplier,
-          project,
           penerima,
           status,
           hasPhoto: Boolean(state.photoBase64),
-          photoName: state.photoName || '',
-          createdAt: new Date().toISOString(),
           items
         };
 
-        state.records.unshift(newRecord);
-        saveRecords(state.records);
+        state.records.unshift(record);
+        saveJsonStorage(STORAGE_KEYS.RECORDS, state.records);
         updateKpis();
-
-        showToast(`Catatan ${noTtb} berhasil disimpan ke Daily Incoming Log.`, 'success');
-        resetFormToDefault();
-        clearSelectedImage();
+        clearImage();
         hideAiStatusBox();
+        resetIncomingForm();
+        showToast(`${noTtb} tersimpan & stok Inventory otomatis diperbarui!`, 'success');
         switchTab('report');
       }
 
       // =====================================================================
-      // TAB 2: FILTER, TABEL LOG, DETAIL & HAPUS
+      // TAB 2: REPORT & LOG
       // =====================================================================
-      function syncFilterDropdownOptions() {
-        const currentProject = dom.filterProject.value;
-        const currentSupplier = dom.filterSupplier.value;
+      function syncReportFilters() {
+        const curProj = dom.filterProject.value;
+        const curSup = dom.filterSupplier.value;
+        const projects = Array.from(new Set(state.records.map((r) => r.jobId).filter(Boolean))).sort();
+        const suppliers = Array.from(new Set(state.records.map((r) => r.supplier).filter(Boolean))).sort();
 
-        const projects = Array.from(
-          new Set(state.records.map((r) => (r.project || '').trim()).filter(Boolean))
-        ).sort((a, b) => a.localeCompare(b));
-
-        const suppliers = Array.from(
-          new Set(state.records.map((r) => (r.supplier || '').trim()).filter(Boolean))
-        ).sort((a, b) => a.localeCompare(b));
-
-        dom.filterProject.innerHTML = '<option value="">Semua Project</option>';
-        projects.forEach((proj) => {
-          const opt = document.createElement('option');
-          opt.value = proj;
-          opt.textContent = proj;
-          if (proj === currentProject) opt.selected = true;
-          dom.filterProject.appendChild(opt);
-        });
-
-        dom.filterSupplier.innerHTML = '<option value="">Semua Supplier</option>';
-        suppliers.forEach((sup) => {
-          const opt = document.createElement('option');
-          opt.value = sup;
-          opt.textContent = sup;
-          if (sup === currentSupplier) opt.selected = true;
-          dom.filterSupplier.appendChild(opt);
-        });
+        dom.filterProject.innerHTML = '<option value="">Semua Project</option>' +
+          projects.map((p) => `<option value="${escapeHtml(p)}" ${p === curProj ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('');
+        dom.filterSupplier.innerHTML = '<option value="">Semua Supplier</option>' +
+          suppliers.map((s) => `<option value="${escapeHtml(s)}" ${s === curSup ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('');
       }
 
       function getFilteredRecords() {
-        const dateVal = dom.filterDate.value.trim();
-        const projectVal = dom.filterProject.value.trim();
-        const supplierVal = dom.filterSupplier.value.trim();
-        const keywordVal = dom.filterSearch.value.trim().toLowerCase();
+        const fDate = dom.filterDate.value.trim();
+        const fProj = dom.filterProject.value.trim();
+        const fSup = dom.filterSupplier.value.trim();
+        const fKey = dom.filterSearch.value.trim().toLowerCase();
 
-        return state.records.filter((rec) => {
-          if (dateVal && rec.tanggalDatang !== dateVal) return false;
-          if (projectVal && rec.project !== projectVal) return false;
-          if (supplierVal && rec.supplier !== supplierVal) return false;
-
-          if (keywordVal) {
-            const itemsText = (rec.items || [])
-              .map((it) => `${it.itemCode || ''} ${it.namaBarang || ''} ${it.remarks || ''}`)
-              .join(' ');
-            const haystack = `${rec.noTtb || ''} ${rec.noPo || ''} ${rec.noSj || ''} ${rec.supplier || ''} ${rec.project || ''} ${rec.penerima || ''} ${itemsText}`.toLowerCase();
-            if (!haystack.includes(keywordVal)) return false;
+        return state.records.filter((r) => {
+          if (fDate && r.tanggalDatang !== fDate) return false;
+          if (fProj && r.jobId !== fProj) return false;
+          if (fSup && r.supplier !== fSup) return false;
+          if (fKey) {
+            const itemsStr = (r.items || []).map((i) => `${i.itemCode} ${i.namaBarang} ${i.remarks}`).join(' ');
+            const hay = `${r.noTtb} ${r.noSpb} ${r.noPo} ${r.noSj} ${r.supplier} ${r.jobId} ${r.projectName} ${itemsStr}`.toLowerCase();
+            if (!hay.includes(fKey)) return false;
           }
-
           return true;
         });
       }
 
-      function getStatusBadgeHtml(status) {
-        if (status === 'Lengkap') {
-          return '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">Lengkap</span>';
-        }
-        if (status === 'Parsial') {
-          return '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200">Parsial</span>';
-        }
-        return '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800 border border-sky-200">Cek Fisik</span>';
+      function statusBadge(status) {
+        if (status === 'Lengkap') return '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Lengkap</span>';
+        if (status === 'Parsial') return '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">Parsial</span>';
+        return '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/30">Cek Fisik</span>';
       }
 
       function renderReportTab() {
-        syncFilterDropdownOptions();
-        const filtered = getFilteredRecords();
-
-        let sumRows = 0;
+        syncReportFilters();
+        const list = getFilteredRecords();
         let sumQty = 0;
-        filtered.forEach((rec) => {
-          const items = rec.items || [];
-          sumRows += items.length;
-          items.forEach((it) => {
-            sumQty += Number(it.qtyDatang) || 0;
-          });
+        let sumRows = 0;
+        list.forEach((r) => {
+          sumRows += (r.items || []).length;
+          (r.items || []).forEach((i) => { sumQty += Number(i.qtyDatang) || 0; });
         });
+        dom.reportSummaryText.textContent = `Menampilkan ${list.length} catatan • ${sumRows} baris item • Total Qty: ${formatNumber(sumQty)}`;
 
-        dom.reportSummaryText.textContent = `Menampilkan ${filtered.length} catatan dari ${state.records.length} total • ${sumRows} baris item • Total Qty: ${formatNumber(sumQty)}`;
-
-        if (filtered.length === 0) {
-          dom.incomingLogTbody.innerHTML = `
-            <tr>
-              <td colspan="9" class="px-4 py-10 text-center text-slate-500 text-sm">
-                Tidak ada catatan kedatangan yang sesuai dengan filter saat ini.
-              </td>
-            </tr>
-          `;
+        if (list.length === 0) {
+          dom.incomingLogTbody.innerHTML = '<tr><td colspan="9" class="px-4 py-10 text-center text-[#94a3b8]">Tidak ada catatan sesuai filter.</td></tr>';
           return;
         }
 
-        dom.incomingLogTbody.innerHTML = filtered
-          .map((rec) => {
-            const items = Array.isArray(rec.items) ? rec.items : [];
-            const itemCount = items.length;
-            const totalQty = items.reduce((acc, it) => acc + (Number(it.qtyDatang) || 0), 0);
-            const poSjText = [rec.noPo, rec.noSj].filter(Boolean).join(' / ') || '-';
-
-            return `
-              <tr class="hover:bg-slate-50/90 transition">
-                <td class="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">
-                  <div>${escapeHtml(rec.noTtb)}</div>
-                  ${rec.hasPhoto ? '<span class="text-[11px] text-amber-700 font-medium">📷 Ada Foto</span>' : ''}
-                </td>
-                <td class="px-4 py-3 text-slate-700 whitespace-nowrap">${escapeHtml(rec.tanggalDatang)}</td>
-                <td class="px-4 py-3 text-slate-700">${escapeHtml(poSjText)}</td>
-                <td class="px-4 py-3 text-slate-800 font-medium">${escapeHtml(rec.supplier)}</td>
-                <td class="px-4 py-3 text-slate-700">${escapeHtml(rec.project)}</td>
-                <td class="px-4 py-3 text-center font-semibold text-slate-800">${itemCount}</td>
-                <td class="px-4 py-3 text-right font-bold text-slate-900 whitespace-nowrap">${formatNumber(totalQty)}</td>
-                <td class="px-4 py-3 text-center whitespace-nowrap">${getStatusBadgeHtml(rec.status)}</td>
-                <td class="px-4 py-3 text-center whitespace-nowrap no-print">
-                  <div class="inline-flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      data-action="detail"
-                      data-id="${escapeHtml(rec.id)}"
-                      class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer"
-                    >
-                      Lihat Detail
-                    </button>
-                    <button
-                      type="button"
-                      data-action="delete"
-                      data-id="${escapeHtml(rec.id)}"
-                      class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer"
-                    >
-                      Hapus
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            `;
-          })
-          .join('');
+        dom.incomingLogTbody.innerHTML = list.map((r) => {
+          const itemCount = (r.items || []).length;
+          const totalQty = (r.items || []).reduce((acc, i) => acc + (Number(i.qtyDatang) || 0), 0);
+          const refs = [r.noSpb, r.noPo, r.noSj].filter(Boolean).join(' / ') || '-';
+          return `
+            <tr class="hover:bg-[#1f2937]/50 transition">
+              <td class="px-4 py-3 font-mono font-semibold text-[#f1f5f9] whitespace-nowrap">
+                ${escapeHtml(r.noTtb)}
+                ${r.hasPhoto ? '<div class="text-[11px] font-sans text-blue-400">📷 Ada Foto</div>' : ''}
+              </td>
+              <td class="px-4 py-3 text-[#94a3b8] whitespace-nowrap">${escapeHtml(r.tanggalDatang)}</td>
+              <td class="px-4 py-3 text-[#cbd5e1] text-xs">${escapeHtml(refs)}</td>
+              <td class="px-4 py-3 text-[#f1f5f9] font-medium">${escapeHtml(r.supplier)}</td>
+              <td class="px-4 py-3 text-[#cbd5e1] text-xs"><strong class="text-blue-400 font-mono">${escapeHtml(r.jobId)}</strong><br/>${escapeHtml(r.projectName)}</td>
+              <td class="px-4 py-3 text-center font-semibold text-[#f1f5f9]">${itemCount}</td>
+              <td class="px-4 py-3 text-right font-bold text-[#f1f5f9] whitespace-nowrap">${formatNumber(totalQty)}</td>
+              <td class="px-4 py-3 text-center whitespace-nowrap">${statusBadge(r.status)}</td>
+              <td class="px-4 py-3 text-center whitespace-nowrap no-print">
+                <div class="inline-flex gap-1.5">
+                  <button type="button" data-log-action="detail" data-id="${escapeHtml(r.id)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#1f2937] hover:bg-[#273549] text-[#f1f5f9] border border-[#334155] cursor-pointer">Detail</button>
+                  <button type="button" data-log-action="delete" data-id="${escapeHtml(r.id)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 cursor-pointer">Hapus</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
       }
 
       // =====================================================================
-      // MODAL DETAIL & HAPUS
+      // TAB 3: MASTER INVENTORY & STOCK
       // =====================================================================
-      function openDetailModal(recordId) {
-        const rec = state.records.find((r) => r.id === recordId);
+      function renderInventoryTab() {
+        syncInventoryDatalist();
+        const incomingMap = getIncomingTotalsByItemCode();
+        const q = dom.invSearch.value.trim().toLowerCase();
+        const lowOnly = dom.invFilterLow.checked;
+
+        const filtered = state.inventory.filter((inv) => {
+          const inc = incomingMap[String(inv.itemCode).toUpperCase()] || 0;
+          const endStock = (Number(inv.stokAwal) || 0) + inc;
+          const isLow = endStock <= (Number(inv.minStock) || 0);
+          if (lowOnly && !isLow) return false;
+          if (q) {
+            const hay = `${inv.itemCode} ${inv.namaBarang} ${inv.kategori} ${inv.satuan}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          dom.inventoryTbody.innerHTML = '<tr><td colspan="10" class="px-4 py-10 text-center text-[#94a3b8]">Tidak ada item inventory yang cocok.</td></tr>';
+          return;
+        }
+
+        dom.inventoryTbody.innerHTML = filtered.map((inv) => {
+          const codeKey = String(inv.itemCode).toUpperCase();
+          const inc = incomingMap[codeKey] || 0;
+          const init = Number(inv.stokAwal) || 0;
+          const end = init + inc;
+          const min = Number(inv.minStock) || 0;
+          const isLow = end <= min;
+          const stBadge = isLow
+            ? '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">Low Stock</span>'
+            : '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Aman</span>';
+
+          return `
+            <tr class="hover:bg-[#1f2937]/50 transition">
+              <td class="px-4 py-3 font-mono font-bold text-blue-400 whitespace-nowrap">${escapeHtml(inv.itemCode)}</td>
+              <td class="px-4 py-3 text-[#f1f5f9] font-medium">${escapeHtml(inv.namaBarang)}</td>
+              <td class="px-4 py-3 text-[#94a3b8] text-xs">${escapeHtml(inv.kategori || '-')}</td>
+              <td class="px-4 py-3 text-center text-[#cbd5e1] text-xs">${escapeHtml(inv.satuan)}</td>
+              <td class="px-4 py-3 text-right text-[#cbd5e1]">${formatNumber(init)}</td>
+              <td class="px-4 py-3 text-right font-semibold text-emerald-400">+${formatNumber(inc)}</td>
+              <td class="px-4 py-3 text-right font-bold text-[#f1f5f9]">${formatNumber(end)}</td>
+              <td class="px-4 py-3 text-right text-[#94a3b8]">${formatNumber(min)}</td>
+              <td class="px-4 py-3 text-center whitespace-nowrap">${stBadge}</td>
+              <td class="px-4 py-3 text-center whitespace-nowrap">
+                <div class="inline-flex gap-1.5">
+                  <button type="button" data-inv-action="edit" data-code="${escapeHtml(inv.itemCode)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#1f2937] hover:bg-[#273549] text-[#f1f5f9] border border-[#334155] cursor-pointer">Edit</button>
+                  <button type="button" data-inv-action="delete" data-code="${escapeHtml(inv.itemCode)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 cursor-pointer">Hapus</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function openInvModal(item = null) {
+        dom.invForm.reset();
+        if (item) {
+          dom.invModalTitle.textContent = `Edit Item: ${item.itemCode}`;
+          dom.invEditOriginalCode.value = item.itemCode;
+          dom.invCode.value = item.itemCode;
+          dom.invName.value = item.namaBarang;
+          dom.invCategory.value = item.kategori || '';
+          dom.invUnit.value = item.satuan;
+          dom.invInitStock.value = item.stokAwal;
+          dom.invMinStock.value = item.minStock;
+        } else {
+          dom.invModalTitle.textContent = 'Tambah Item Inventory';
+          dom.invEditOriginalCode.value = '';
+          dom.invInitStock.value = 0;
+          dom.invMinStock.value = 10;
+        }
+        dom.invModal.classList.remove('hidden');
+      }
+
+      function handleSaveInv(e) {
+        e.preventDefault();
+        const origCode = dom.invEditOriginalCode.value.trim().toUpperCase();
+        const newCode = dom.invCode.value.trim().toUpperCase();
+        const obj = {
+          itemCode: newCode,
+          namaBarang: dom.invName.value.trim(),
+          kategori: dom.invCategory.value.trim() || 'Material',
+          satuan: dom.invUnit.value.trim().toUpperCase() || 'PCS',
+          stokAwal: Number(dom.invInitStock.value) || 0,
+          minStock: Number(dom.invMinStock.value) || 0
+        };
+        if (!newCode || !obj.namaBarang) return;
+
+        if (origCode) {
+          const idx = state.inventory.findIndex((i) => String(i.itemCode).toUpperCase() === origCode);
+          if (idx >= 0) state.inventory[idx] = obj;
+        } else {
+          const dup = state.inventory.findIndex((i) => String(i.itemCode).toUpperCase() === newCode);
+          if (dup >= 0) {
+            showToast(`Item Code ${newCode} sudah ada di Master Inventory.`, 'warning');
+            return;
+          }
+          state.inventory.push(obj);
+        }
+
+        saveJsonStorage(STORAGE_KEYS.INVENTORY, state.inventory);
+        updateKpis();
+        renderInventoryTab();
+        dom.invModal.classList.add('hidden');
+        showToast(`Item ${newCode} berhasil disimpan.`, 'success');
+      }
+
+      function downloadInventoryTemplate() {
+        const csv = '\uFEFFItem Code,Nama Barang,Kategori,Satuan,Stok Awal,Min Stock\r\n' +
+          'A0011,CONTOH BAUT M12 GALV,Fastener,PCS,100,25\r\n' +
+          'A0012,CONTOH PIPA SUS 304 2 INCH,Piping,BTG,10,5\r\n';
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'Template_Master_Inventory_TWS.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Template CSV diunduh.', 'success');
+      }
+
+      function handleImportInventoryFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const wb = XLSX.read(data, { type: 'array' });
+            const ws = wb.Sheets[wb.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+            let imported = 0;
+
+            rows.forEach((row) => {
+              const code = String(row['Item Code'] || row['itemCode'] || row['ITEM CODE'] || row['Kode'] || '').trim().toUpperCase();
+              const name = String(row['Nama Barang'] || row['namaBarang'] || row['NAMA BARANG'] || row['Description'] || '').trim();
+              if (!code || !name) return;
+
+              const itemObj = {
+                itemCode: code,
+                namaBarang: name,
+                kategori: String(row['Kategori'] || row['kategori'] || 'Material').trim(),
+                satuan: String(row['Satuan'] || row['satuan'] || row['SATUAN'] || 'PCS').trim().toUpperCase(),
+                stokAwal: Number(row['Stok Awal'] || row['stokAwal'] || row['STOK AWAL'] || 0) || 0,
+                minStock: Number(row['Min Stock'] || row['minStock'] || row['MIN STOCK'] || 0) || 0
+              };
+              const existingIdx = state.inventory.findIndex((i) => String(i.itemCode).toUpperCase() === code);
+              if (existingIdx >= 0) state.inventory[existingIdx] = itemObj;
+              else state.inventory.push(itemObj);
+              imported += 1;
+            });
+
+            saveJsonStorage(STORAGE_KEYS.INVENTORY, state.inventory);
+            updateKpis();
+            renderInventoryTab();
+            showToast(`${imported} item berhasil di-import ke Master Inventory.`, 'success');
+          } catch (err) {
+            showToast(`Gagal import file: ${err.message}`, 'error');
+          }
+          dom.invImportInput.value = '';
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      // =====================================================================
+      // TAB 4: MASTER PROJECT
+      // =====================================================================
+      function renderProjectsTab() {
+        const q = dom.projSearch.value.trim().toLowerCase();
+        const filtered = state.projects.filter((p) => {
+          if (!q) return true;
+          return `${p.jobId} ${p.company} ${p.projectName} ${p.tankType} ${p.noPo}`.toLowerCase().includes(q);
+        });
+
+        dom.projectsTbody.innerHTML = filtered.map((p) => `
+          <tr class="hover:bg-[#1f2937]/50 transition">
+            <td class="px-4 py-3 font-mono font-bold text-blue-400 whitespace-nowrap">${escapeHtml(p.jobId)}</td>
+            <td class="px-4 py-3 text-[#f1f5f9] font-medium">${escapeHtml(p.company)}</td>
+            <td class="px-4 py-3 text-[#cbd5e1]">${escapeHtml(p.projectName)}</td>
+            <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded bg-[#1f2937] border border-[#334155] text-xs font-semibold text-[#f1f5f9]">${escapeHtml(p.tankType || '-')}</span></td>
+            <td class="px-4 py-3 text-center font-semibold text-[#f1f5f9]">${escapeHtml(p.qty || '-')}</td>
+            <td class="px-4 py-3 font-mono text-xs text-[#94a3b8]">${escapeHtml(p.noPo || '-')}</td>
+          </tr>
+        `).join('');
+      }
+
+      function handleSaveProject(e) {
+        e.preventDefault();
+        const jobId = dom.projJobId.value.trim().toUpperCase();
+        if (!jobId) return;
+        const exists = state.projects.some((p) => p.jobId.toUpperCase() === jobId);
+        if (exists) {
+          showToast(`Job ID ${jobId} sudah ada di Master Project.`, 'warning');
+          return;
+        }
+        state.projects.push({
+          jobId,
+          company: dom.projCompany.value.trim(),
+          projectName: dom.projName.value.trim(),
+          tankType: dom.projTank.value.trim() || '-',
+          qty: dom.projQty.value.trim() || '1',
+          noPo: dom.projPo.value.trim() || '-'
+        });
+        saveJsonStorage(STORAGE_KEYS.PROJECTS, state.projects);
+        syncProjectDropdowns();
+        updateKpis();
+        renderProjectsTab();
+        dom.projModal.classList.add('hidden');
+        dom.projForm.reset();
+        showToast(`Proyek ${jobId} ditambahkan.`, 'success');
+      }
+
+      // =====================================================================
+      // DETAIL & HAPUS MODAL
+      // =====================================================================
+      function openDetailModal(id) {
+        const rec = state.records.find((r) => r.id === id);
         if (!rec) return;
-
-        dom.detailModalTitle.textContent = `${rec.noTtb} — ${rec.project}`;
-        const items = Array.isArray(rec.items) ? rec.items : [];
-
-        const itemRowsHtml = items
-          .map(
-            (it, idx) => `
-              <tr>
-                <td class="px-3 py-2 text-xs text-slate-500">${idx + 1}</td>
-                <td class="px-3 py-2 text-xs font-mono text-slate-700">${escapeHtml(it.itemCode || '-')}</td>
-                <td class="px-3 py-2 text-xs sm:text-sm font-medium text-slate-900">${escapeHtml(it.namaBarang || '-')}</td>
-                <td class="px-3 py-2 text-xs sm:text-sm text-right font-bold text-slate-900">${formatNumber(it.qtyDatang)}</td>
-                <td class="px-3 py-2 text-xs text-slate-700">${escapeHtml(it.satuan || '-')}</td>
-                <td class="px-3 py-2 text-xs text-slate-600">${escapeHtml(it.remarks || '-')}</td>
-              </tr>
-            `
-          )
-          .join('');
+        dom.detailModalTitle.textContent = `${rec.noTtb} — ${rec.jobId}`;
+        const rowsHtml = (rec.items || []).map((it, i) => `
+          <tr>
+            <td class="px-3 py-2 text-xs text-[#94a3b8]">${i + 1}</td>
+            <td class="px-3 py-2 text-xs font-mono text-blue-400">${escapeHtml(it.itemCode || '-')}</td>
+            <td class="px-3 py-2 text-xs text-[#f1f5f9]">${escapeHtml(it.namaBarang)}</td>
+            <td class="px-3 py-2 text-xs text-right font-bold text-[#f1f5f9]">${formatNumber(it.qtyDatang)}</td>
+            <td class="px-3 py-2 text-xs text-[#cbd5e1]">${escapeHtml(it.satuan)}</td>
+            <td class="px-3 py-2 text-xs text-[#94a3b8]">${escapeHtml(it.remarks || '-')}</td>
+          </tr>
+        `).join('');
 
         dom.detailModalBody.innerHTML = `
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
-            <div>
-              <span class="text-[11px] uppercase font-semibold text-slate-400 block">Tanggal Datang</span>
-              <span class="font-semibold text-slate-900">${escapeHtml(rec.tanggalDatang)}</span>
-            </div>
-            <div>
-              <span class="text-[11px] uppercase font-semibold text-slate-400 block">No. PO / Ref SPB</span>
-              <span class="font-semibold text-slate-900">${escapeHtml(rec.noPo || '-')}</span>
-            </div>
-            <div>
-              <span class="text-[11px] uppercase font-semibold text-slate-400 block">No. Surat Jalan / DO</span>
-              <span class="font-semibold text-slate-900">${escapeHtml(rec.noSj || '-')}</span>
-            </div>
-            <div>
-              <span class="text-[11px] uppercase font-semibold text-slate-400 block">Supplier</span>
-              <span class="font-semibold text-slate-900">${escapeHtml(rec.supplier)}</span>
-            </div>
-            <div>
-              <span class="text-[11px] uppercase font-semibold text-slate-400 block">Penerima</span>
-              <span class="font-semibold text-slate-900">${escapeHtml(rec.penerima || '-')}</span>
-            </div>
-            <div>
-              <span class="text-[11px] uppercase font-semibold text-slate-400 block">Status Kedatangan</span>
-              <div class="mt-0.5">${getStatusBadgeHtml(rec.status)}</div>
-            </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-[#090d16] p-4 rounded-xl border border-[#334155]">
+            <div><span class="text-[11px] text-[#94a3b8] block">Tanggal</span><strong class="text-[#f1f5f9]">${escapeHtml(rec.tanggalDatang)}</strong></div>
+            <div><span class="text-[11px] text-[#94a3b8] block">No. Ref SPB</span><strong class="font-mono text-[#f1f5f9]">${escapeHtml(rec.noSpb || '-')}</strong></div>
+            <div><span class="text-[11px] text-[#94a3b8] block">No. PO / SJ</span><strong class="text-[#f1f5f9]">${escapeHtml([rec.noPo, rec.noSj].filter(Boolean).join(' / ') || '-')}</strong></div>
+            <div><span class="text-[11px] text-[#94a3b8] block">Supplier</span><strong class="text-[#f1f5f9]">${escapeHtml(rec.supplier)}</strong></div>
+            <div><span class="text-[11px] text-[#94a3b8] block">Penerima</span><strong class="text-[#f1f5f9]">${escapeHtml(rec.penerima)}</strong></div>
+            <div><span class="text-[11px] text-[#94a3b8] block">Status</span><div class="mt-0.5">${statusBadge(rec.status)}</div></div>
           </div>
-
-          <div class="overflow-x-auto rounded-xl border border-slate-200">
-            <table class="min-w-full divide-y divide-slate-200 text-sm">
-              <thead class="bg-slate-100 text-slate-700 text-xs uppercase">
+          <div class="overflow-x-auto rounded-xl border border-[#334155]">
+            <table class="min-w-full divide-y divide-[#334155]">
+              <thead class="bg-[#090d16] text-[#94a3b8] text-xs uppercase">
                 <tr>
-                  <th class="px-3 py-2 text-left">No</th>
-                  <th class="px-3 py-2 text-left">Item Code</th>
-                  <th class="px-3 py-2 text-left">Nama Barang</th>
-                  <th class="px-3 py-2 text-right">Qty Datang</th>
-                  <th class="px-3 py-2 text-left">Satuan</th>
-                  <th class="px-3 py-2 text-left">Remarks</th>
+                  <th class="px-3 py-2 text-left">No</th><th class="px-3 py-2 text-left">Item Code</th>
+                  <th class="px-3 py-2 text-left">Nama Barang</th><th class="px-3 py-2 text-right">Qty</th>
+                  <th class="px-3 py-2 text-left">Satuan</th><th class="px-3 py-2 text-left">Keterangan</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-200">
-                ${itemRowsHtml}
-              </tbody>
+              <tbody class="divide-y divide-[#334155]">${rowsHtml}</tbody>
             </table>
           </div>
         `;
-
         dom.detailModal.classList.remove('hidden');
       }
 
-      function closeDetailModal() {
-        dom.detailModal.classList.add('hidden');
-      }
-
-      function openDeleteModal(recordId) {
-        const rec = state.records.find((r) => r.id === recordId);
-        if (!rec) return;
-        state.pendingDeleteId = recordId;
-        dom.deleteModalDesc.textContent = `Hapus catatan ${rec.noTtb} (${rec.supplier} - ${rec.project})? Tindakan ini tidak bisa dibatalkan.`;
-        dom.deleteModal.classList.remove('hidden');
-      }
-
-      function closeDeleteModal() {
-        state.pendingDeleteId = null;
+      function confirmDelete() {
+        if (!state.deleteTarget) return;
+        const { type, id } = state.deleteTarget;
+        if (type === 'record') {
+          state.records = state.records.filter((r) => r.id !== id);
+          saveJsonStorage(STORAGE_KEYS.RECORDS, state.records);
+          renderReportTab();
+          showToast('Catatan incoming dihapus.', 'info');
+        } else if (type === 'inventory') {
+          state.inventory = state.inventory.filter((i) => i.itemCode !== id);
+          saveJsonStorage(STORAGE_KEYS.INVENTORY, state.inventory);
+          renderInventoryTab();
+          showToast(`Item ${id} dihapus dari Master Inventory.`, 'info');
+        }
+        updateKpis();
+        state.deleteTarget = null;
         dom.deleteModal.classList.add('hidden');
       }
 
-      function confirmDeleteRecord() {
-        if (!state.pendingDeleteId) return;
-        const targetId = state.pendingDeleteId;
-        state.records = state.records.filter((r) => r.id !== targetId);
-        saveRecords(state.records);
-        updateKpis();
-        renderReportTab();
-        closeDeleteModal();
-        showToast('Catatan kedatangan telah dihapus.', 'info');
-      }
-
       // =====================================================================
-      // EXPORT CSV & EXCEL (.XLS COMPATIBLE) & PRINT
+      // EXPORT CSV, EXCEL & PRINT
       // =====================================================================
-      function buildFlatRows(recordsList) {
+      function buildExportRows(source) {
         const rows = [];
-        recordsList.forEach((rec) => {
-          const items = Array.isArray(rec.items) && rec.items.length > 0 ? rec.items : [{}];
-          items.forEach((it, index) => {
+        source.forEach((r) => {
+          (r.items || [{}]).forEach((it, idx) => {
             rows.push({
-              tanggalDatang: rec.tanggalDatang || '',
-              noTtb: rec.noTtb || '',
-              noPo: rec.noPo || '',
-              noSj: rec.noSj || '',
-              supplier: rec.supplier || '',
-              project: rec.project || '',
-              penerima: rec.penerima || '',
-              status: rec.status || '',
-              noItem: index + 1,
-              itemCode: it.itemCode || '',
-              namaBarang: it.namaBarang || '',
-              qtyDatang: Number(it.qtyDatang) || 0,
-              satuan: it.satuan || '',
-              remarks: it.remarks || ''
+              'Tanggal Datang': r.tanggalDatang,
+              'No. TTB': r.noTtb,
+              'Job ID': r.jobId,
+              'No. Ref SPB': r.noSpb || '',
+              'No. PO': r.noPo || '',
+              'No. SJ': r.noSj || '',
+              'Supplier': r.supplier,
+              'Penerima': r.penerima,
+              'Status': r.status,
+              'No Item': idx + 1,
+              'Item Code': it.itemCode || '',
+              'Nama Barang': it.namaBarang || '',
+              'Qty Datang': Number(it.qtyDatang) || 0,
+              'Satuan': it.satuan || '',
+              'Keterangan': it.remarks || ''
             });
           });
         });
         return rows;
       }
 
-      function csvEscape(val) {
-        const str = String(val ?? '');
-        const escaped = str.replace(/"/g, '""');
-        return `"${escaped}"`;
-      }
-
-      function downloadFile(content, filename, mimeType) {
-        const blob = new Blob([content], { type: mimeType });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
-
-      function exportToCsv(useFiltered = false) {
-        const sourceRecords = useFiltered ? getFilteredRecords() : state.records;
-        const flatRows = buildFlatRows(sourceRecords);
-
-        if (flatRows.length === 0) {
+      function exportCsv(filteredOnly = false) {
+        const rows = buildExportRows(filteredOnly ? getFilteredRecords() : state.records);
+        if (!rows.length) {
           showToast('Tidak ada data untuk di-export.', 'warning');
           return;
         }
-
-        const headers = [
-          'Tanggal Datang',
-          'No. TTB',
-          'No. PO / Ref SPB',
-          'No. Surat Jalan / DO',
-          'Supplier',
-          'Project',
-          'Penerima',
-          'Status Kedatangan',
-          'No. Item',
-          'Item Code',
-          'Nama Barang',
-          'Qty Datang',
-          'Satuan',
-          'Remarks'
-        ];
-
-        const lines = [
-          headers.map(csvEscape).join(','),
-          ...flatRows.map((r) =>
-            [
-              r.tanggalDatang,
-              r.noTtb,
-              r.noPo,
-              r.noSj,
-              r.supplier,
-              r.project,
-              r.penerima,
-              r.status,
-              r.noItem,
-              r.itemCode,
-              r.namaBarang,
-              r.qtyDatang,
-              r.satuan,
-              r.remarks
-            ]
-              .map(csvEscape)
-              .join(',')
-          )
-        ];
-
-        // Tambahkan UTF-8 BOM agar karakter Indonesia & angka rapi saat dibuka di Excel
-        const csvContent = '\uFEFF' + lines.join('\r\n');
-        const suffix = useFiltered ? 'filtered' : 'all';
-        downloadFile(csvContent, `TWS_Daily_Incoming_${suffix}_${getTodayISO()}.csv`, 'text/csv;charset=utf-8;');
-        showToast('File CSV berhasil diunduh.', 'success');
+        const headers = Object.keys(rows[0]);
+        const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const csv = '\uFEFF' + [headers.map(esc).join(','), ...rows.map((r) => headers.map((h) => esc(r[h])).join(','))].join('\r\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `TWS_Daily_Incoming_${getTodayISO()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Export CSV selesai.', 'success');
       }
 
-      function exportToExcelXls() {
-        const flatRows = buildFlatRows(state.records);
-        if (flatRows.length === 0) {
-          showToast('Tidak ada data untuk di-export ke Excel.', 'warning');
+      function exportExcel() {
+        const rows = buildExportRows(state.records);
+        if (!rows.length) {
+          showToast('Tidak ada data untuk di-export.', 'warning');
           return;
         }
-
-        const headers = [
-          'Tanggal Datang',
-          'No. TTB',
-          'No. PO / Ref SPB',
-          'No. Surat Jalan / DO',
-          'Supplier',
-          'Project',
-          'Penerima',
-          'Status Kedatangan',
-          'No. Item',
-          'Item Code',
-          'Nama Barang',
-          'Qty Datang',
-          'Satuan',
-          'Remarks'
-        ];
-
-        const tableHtmlRows = flatRows
-          .map(
-            (r) => `
-              <tr>
-                <td>${escapeHtml(r.tanggalDatang)}</td>
-                <td>${escapeHtml(r.noTtb)}</td>
-                <td>${escapeHtml(r.noPo)}</td>
-                <td>${escapeHtml(r.noSj)}</td>
-                <td>${escapeHtml(r.supplier)}</td>
-                <td>${escapeHtml(r.project)}</td>
-                <td>${escapeHtml(r.penerima)}</td>
-                <td>${escapeHtml(r.status)}</td>
-                <td>${r.noItem}</td>
-                <td>${escapeHtml(r.itemCode)}</td>
-                <td>${escapeHtml(r.namaBarang)}</td>
-                <td>${r.qtyDatang}</td>
-                <td>${escapeHtml(r.satuan)}</td>
-                <td>${escapeHtml(r.remarks)}</td>
-              </tr>
-            `
-          )
-          .join('');
-
-        const xlsDocument = `
-          <html xmlns:o="urn:schemas-microsoft-com:office:office"
-                xmlns:x="urn:schemas-microsoft-com:office:excel"
-                xmlns="http://www.w3.org/TR/REC-html40">
-          <head>
-            <meta charset="UTF-8" />
-            <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
-              <x:Name>Daily Incoming TWS</x:Name>
-              <x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
-            </x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
-          </head>
-          <body>
-            <table border="1">
-              <thead>
-                <tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr>
-              </thead>
-              <tbody>${tableHtmlRows}</tbody>
-            </table>
-          </body>
-          </html>
-        `;
-
-        downloadFile(xlsDocument, `TWS_Daily_Incoming_${getTodayISO()}.xls`, 'application/vnd.ms-excel;charset=utf-8;');
-        showToast('File Excel (.xls) berhasil diunduh.', 'success');
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Incoming Log');
+        const incomingMap = getIncomingTotalsByItemCode();
+        const invRows = state.inventory.map((inv) => {
+          const inc = incomingMap[String(inv.itemCode).toUpperCase()] || 0;
+          return {
+            'Item Code': inv.itemCode,
+            'Nama Barang': inv.namaBarang,
+            'Kategori': inv.kategori,
+            'Satuan': inv.satuan,
+            'Stok Awal': inv.stokAwal,
+            'Total Incoming': inc,
+            'Stok Akhir': (Number(inv.stokAwal) || 0) + inc,
+            'Min Stock': inv.minStock
+          };
+        });
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(invRows), 'Master Inventory');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.projects), 'Master Project');
+        XLSX.writeFile(wb, `TWS_Warehouse_Portal_${getTodayISO()}.xlsx`);
+        showToast('Export Excel (.xlsx) selesai.', 'success');
       }
 
-      function triggerPrintReport() {
-        dom.printMetaInfo.textContent = `Lokasi: Cikarang • Tanggal Report: ${getTodayISO()} • Dicetak: ${new Date().toLocaleString('id-ID')}`;
-        // Pastikan tab report tampil saat cetak agar tabel log ikut tercetak rapi
+      function printReport() {
+        dom.printMetaInfo.textContent = `Lokasi: Cikarang • Dicetak pada: ${new Date().toLocaleString('id-ID')}`;
         if (state.activeTab !== 'report') {
           switchTab('report');
           setTimeout(() => window.print(), 120);
@@ -2098,118 +2171,61 @@ Jika ada field yang tidak terlihat pada gambar, isi dengan string kosong "" atau
       }
 
       // =====================================================================
-      // MODAL GEMINI API KEY
-      // =====================================================================
-      function openApiKeyModal() {
-        dom.inputGeminiApiKey.value = getEffectiveApiKey();
-        dom.apiKeyModal.classList.remove('hidden');
-        dom.inputGeminiApiKey.focus();
-      }
-
-      function closeApiKeyModal() {
-        dom.apiKeyModal.classList.add('hidden');
-      }
-
-      function saveApiKeyFromModal() {
-        const val = dom.inputGeminiApiKey.value.trim();
-        try {
-          if (val) {
-            localStorage.setItem(STORAGE_KEYS.API_KEY, val);
-            showToast('Gemini API Key disimpan di browser.', 'success');
-          } else {
-            localStorage.removeItem(STORAGE_KEYS.API_KEY);
-            showToast('Gemini API Key dikosongkan.', 'info');
-          }
-        } catch (err) {
-          showToast('Tidak dapat menyimpan API Key ke LocalStorage.', 'error');
-        }
-        updateApiKeyBadge();
-        closeApiKeyModal();
-      }
-
-      function clearApiKeyFromModal() {
-        dom.inputGeminiApiKey.value = '';
-        try {
-          localStorage.removeItem(STORAGE_KEYS.API_KEY);
-        } catch (_) {}
-        updateApiKeyBadge();
-        closeApiKeyModal();
-        showToast('Gemini API Key dihapus.', 'info');
-      }
-
-      // =====================================================================
-      // BINDING EVENT LISTENERS
+      // BIND EVENTS
       // =====================================================================
       function bindEvents() {
-        // Tab navigation
-        dom.tabBtnRecord.addEventListener('click', () => switchTab('record'));
-        dom.tabBtnReport.addEventListener('click', () => switchTab('report'));
+        document.querySelectorAll('.tab-nav-btn').forEach((btn) => {
+          btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+        });
 
-        // Camera & file upload
+        // Foto
         dom.btnTriggerCamera.addEventListener('click', () => dom.cameraInput.click());
         dom.btnTriggerGallery.addEventListener('click', () => dom.galleryInput.click());
+        dom.cameraInput.addEventListener('change', (e) => handleImageFile(e.target.files?.[0]));
+        dom.galleryInput.addEventListener('change', (e) => handleImageFile(e.target.files?.[0]));
+        dom.btnClearImage.addEventListener('click', () => { clearImage(); hideAiStatusBox(); });
 
-        dom.cameraInput.addEventListener('change', (e) => {
-          const file = e.target.files?.[0];
-          if (file) handleSelectedImageFile(file);
+        ['dragenter', 'dragover'].forEach((ev) => {
+          dom.dropzoneArea.addEventListener(ev, (e) => { e.preventDefault(); dom.dropzoneArea.classList.add('border-[#3b82f6]'); });
         });
-
-        dom.galleryInput.addEventListener('change', (e) => {
-          const file = e.target.files?.[0];
-          if (file) handleSelectedImageFile(file);
+        ['dragleave', 'drop'].forEach((ev) => {
+          dom.dropzoneArea.addEventListener(ev, (e) => { e.preventDefault(); dom.dropzoneArea.classList.remove('border-[#3b82f6]'); });
         });
+        dom.dropzoneArea.addEventListener('drop', (e) => handleImageFile(e.dataTransfer?.files?.[0]));
 
-        dom.btnClearImage.addEventListener('click', () => {
-          clearSelectedImage();
-          hideAiStatusBox();
-        });
-
-        // Drag & drop
-        ['dragenter', 'dragover'].forEach((evtName) => {
-          dom.dropzoneArea.addEventListener(evtName, (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            dom.dropzoneArea.classList.add('border-amber-500', 'bg-amber-50/50');
-          });
-        });
-
-        ['dragleave', 'drop'].forEach((evtName) => {
-          dom.dropzoneArea.addEventListener(evtName, (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            dom.dropzoneArea.classList.remove('border-amber-500', 'bg-amber-50/50');
-          });
-        });
-
-        dom.dropzoneArea.addEventListener('drop', (e) => {
-          const file = e.dataTransfer?.files?.[0];
-          if (file) handleSelectedImageFile(file);
-        });
-
-        // AI Autofill & Sample Doc
-        dom.btnRunAiAutofill.addEventListener('click', runGeminiVisionAutofill);
+        // AI & Form Actions
+        dom.btnRunAiAutofill.addEventListener('click', runGeminiAutofill);
         dom.btnSampleDoc.addEventListener('click', runSampleDocAutofill);
+        dom.btnResetForm.addEventListener('click', () => { resetIncomingForm(); hideAiStatusBox(); });
 
-        dom.btnResetForm.addEventListener('click', () => {
-          resetFormToDefault();
-          hideAiStatusBox();
-          showToast('Form direset ke pengaturan awal.', 'info');
+        dom.fieldTanggalDatang.addEventListener('change', () => {
+          dom.fieldNoTtb.value = generateNextTtbNumber(dom.fieldTanggalDatang.value);
+          dom.fieldNoSpb.value = generateNextSpbNumber(dom.fieldProjectSelect.value, dom.fieldTanggalDatang.value);
+        });
+        dom.btnRegenTtb.addEventListener('click', () => {
+          dom.fieldNoTtb.value = generateNextTtbNumber(dom.fieldTanggalDatang.value);
+          showToast('No. TTB di-generate ulang.', 'info');
+        });
+        dom.fieldProjectSelect.addEventListener('change', () => {
+          dom.fieldNoSpb.value = generateNextSpbNumber(dom.fieldProjectSelect.value, dom.fieldTanggalDatang.value);
+          updateSelectedProjectBanner();
+        });
+        dom.btnRegenSpb.addEventListener('click', () => {
+          dom.fieldNoSpb.value = generateNextSpbNumber(dom.fieldProjectSelect.value, dom.fieldTanggalDatang.value);
+          showToast('No. Ref SPB di-generate ulang.', 'info');
         });
 
-        // Dynamic item rows & submit
         dom.btnAddItemRow.addEventListener('click', () => {
-          dom.itemsTableBody.appendChild(createItemRowElement({ satuan: 'PCS' }));
-          refreshItemRowNumbersAndTotals();
+          dom.itemsTableBody.appendChild(createItemRow({ satuan: 'PCS' }));
+          refreshItemTotals();
         });
-
         dom.incomingForm.addEventListener('submit', handleSaveIncoming);
 
-        // Filters
+        // Tab 2 Filters & Actions
         [dom.filterDate, dom.filterProject, dom.filterSupplier, dom.filterSearch].forEach((el) => {
           el.addEventListener('input', renderReportTab);
           el.addEventListener('change', renderReportTab);
         });
-
         dom.btnResetFilters.addEventListener('click', () => {
           dom.filterDate.value = '';
           dom.filterProject.value = '';
@@ -2217,67 +2233,106 @@ Jika ada field yang tidak terlihat pada gambar, isi dengan string kosong "" atau
           dom.filterSearch.value = '';
           renderReportTab();
         });
-
-        // Table action delegation (Lihat Detail / Hapus)
         dom.incomingLogTbody.addEventListener('click', (e) => {
-          const btn = e.target.closest('button[data-action]');
+          const btn = e.target.closest('button[data-log-action]');
           if (!btn) return;
-          const action = btn.getAttribute('data-action');
           const id = btn.getAttribute('data-id');
-          if (action === 'detail') openDetailModal(id);
-          if (action === 'delete') openDeleteModal(id);
-        });
-
-        // Detail modal events
-        dom.btnCloseDetailModal.addEventListener('click', closeDetailModal);
-        dom.btnCloseDetailModalBottom.addEventListener('click', closeDetailModal);
-        dom.detailModal.addEventListener('click', (e) => {
-          if (e.target === dom.detailModal) closeDetailModal();
-        });
-
-        // Delete modal events
-        dom.btnCancelDelete.addEventListener('click', closeDeleteModal);
-        dom.btnConfirmDelete.addEventListener('click', confirmDeleteRecord);
-        dom.deleteModal.addEventListener('click', (e) => {
-          if (e.target === dom.deleteModal) closeDeleteModal();
-        });
-
-        // API key modal events
-        dom.btnOpenApiModal.addEventListener('click', openApiKeyModal);
-        dom.btnCloseApiModal.addEventListener('click', closeApiKeyModal);
-        dom.btnCancelApiModal.addEventListener('click', closeApiKeyModal);
-        dom.btnSaveApiKey.addEventListener('click', saveApiKeyFromModal);
-        dom.btnClearApiKey.addEventListener('click', clearApiKeyFromModal);
-        dom.apiKeyModal.addEventListener('click', (e) => {
-          if (e.target === dom.apiKeyModal) closeApiKeyModal();
-        });
-
-        // Export & print
-        dom.btnExportCsv.addEventListener('click', () => exportToCsv(false));
-        dom.btnReportCsv.addEventListener('click', () => exportToCsv(true));
-        dom.btnExportExcel.addEventListener('click', exportToExcelXls);
-        dom.btnPrintReport.addEventListener('click', triggerPrintReport);
-        dom.btnReportPrint.addEventListener('click', triggerPrintReport);
-
-        // Escape key menutup modal aktif
-        document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape') {
-            closeDetailModal();
-            closeDeleteModal();
-            closeApiKeyModal();
+          if (btn.getAttribute('data-log-action') === 'detail') openDetailModal(id);
+          if (btn.getAttribute('data-log-action') === 'delete') {
+            state.deleteTarget = { type: 'record', id };
+            dom.deleteModalTitle.textContent = 'Hapus Catatan Incoming?';
+            dom.deleteModalDesc.textContent = 'Menghapus catatan ini juga akan mengurangi Total Incoming di Tab Inventory.';
+            dom.deleteModal.classList.remove('hidden');
           }
         });
+
+        // Tab 3 Inventory Actions
+        dom.btnInvAdd.addEventListener('click', () => openInvModal(null));
+        dom.btnInvTemplate.addEventListener('click', downloadInventoryTemplate);
+        dom.btnInvImport.addEventListener('click', () => dom.invImportInput.click());
+        dom.invImportInput.addEventListener('change', (e) => handleImportInventoryFile(e.target.files?.[0]));
+        dom.invSearch.addEventListener('input', renderInventoryTab);
+        dom.invFilterLow.addEventListener('change', renderInventoryTab);
+        dom.invForm.addEventListener('submit', handleSaveInv);
+        dom.btnCloseInvModal.addEventListener('click', () => dom.invModal.classList.add('hidden'));
+        dom.btnCancelInvModal.addEventListener('click', () => dom.invModal.classList.add('hidden'));
+        dom.inventoryTbody.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-inv-action]');
+          if (!btn) return;
+          const code = btn.getAttribute('data-code');
+          if (btn.getAttribute('data-inv-action') === 'edit') {
+            const item = state.inventory.find((i) => i.itemCode === code);
+            if (item) openInvModal(item);
+          } else {
+            state.deleteTarget = { type: 'inventory', id: code };
+            dom.deleteModalTitle.textContent = `Hapus Item ${code}?`;
+            dom.deleteModalDesc.textContent = 'Item akan dihapus dari Master Inventory.';
+            dom.deleteModal.classList.remove('hidden');
+          }
+        });
+
+        // Tab 4 Projects Actions
+        dom.projSearch.addEventListener('input', renderProjectsTab);
+        dom.btnProjAdd.addEventListener('click', () => dom.projModal.classList.remove('hidden'));
+        dom.btnCloseProjModal.addEventListener('click', () => dom.projModal.classList.add('hidden'));
+        dom.btnCancelProjModal.addEventListener('click', () => dom.projModal.classList.add('hidden'));
+        dom.projForm.addEventListener('submit', handleSaveProject);
+
+        // Modals
+        dom.btnCloseDetailModal.addEventListener('click', () => dom.detailModal.classList.add('hidden'));
+        dom.btnCloseDetailModalBottom.addEventListener('click', () => dom.detailModal.classList.add('hidden'));
+        dom.btnCancelDelete.addEventListener('click', () => dom.deleteModal.classList.add('hidden'));
+        dom.btnConfirmDelete.addEventListener('click', confirmDelete);
+
+        // API Key Modal
+        dom.btnOpenApiModal.addEventListener('click', () => {
+          dom.inputGeminiApiKey.value = getApiKey();
+          dom.apiKeyModal.classList.remove('hidden');
+        });
+        dom.btnCloseApiModal.addEventListener('click', () => dom.apiKeyModal.classList.add('hidden'));
+        dom.btnCancelApiModal.addEventListener('click', () => dom.apiKeyModal.classList.add('hidden'));
+        dom.btnSaveApiKey.addEventListener('click', () => {
+          const val = dom.inputGeminiApiKey.value.trim();
+          try {
+            if (val) localStorage.setItem(STORAGE_KEYS.API_KEY, val);
+            else localStorage.removeItem(STORAGE_KEYS.API_KEY);
+          } catch {}
+          updateApiKeyBadge();
+          dom.apiKeyModal.classList.add('hidden');
+          showToast('API Key Gemini diperbarui.', 'success');
+        });
+        dom.btnClearApiKey.addEventListener('click', () => {
+          dom.inputGeminiApiKey.value = '';
+          try { localStorage.removeItem(STORAGE_KEYS.API_KEY); } catch {}
+          updateApiKeyBadge();
+          dom.apiKeyModal.classList.add('hidden');
+          showToast('API Key dihapus.', 'info');
+        });
+
+        // Header Exports & Print
+        dom.btnExportCsv.addEventListener('click', () => exportCsv(false));
+        dom.btnReportCsv.addEventListener('click', () => exportCsv(true));
+        dom.btnExportExcel.addEventListener('click', exportExcel);
+        dom.btnPrintReport.addEventListener('click', printReport);
+        dom.btnReportPrint.addEventListener('click', printReport);
       }
 
       // =====================================================================
-      // INISIALISASI APLIKASI
+      // INIT
       // =====================================================================
       function init() {
-        state.records = loadRecords();
+        state.projects = readJsonStorage(STORAGE_KEYS.PROJECTS, () => DEFAULT_PROJECTS);
+        state.inventory = readJsonStorage(STORAGE_KEYS.INVENTORY, () => DEFAULT_INVENTORY);
+        state.records = readJsonStorage(STORAGE_KEYS.RECORDS, () => createSeedRecords());
+
         updateApiKeyBadge();
-        resetFormToDefault();
+        syncProjectDropdowns();
+        syncInventoryDatalist();
+        resetIncomingForm();
         updateKpis();
         renderReportTab();
+        renderInventoryTab();
+        renderProjectsTab();
         bindEvents();
       }
 
