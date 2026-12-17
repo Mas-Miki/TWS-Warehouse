@@ -1,879 +1,2290 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Warehouse Inbound, Outbound & SPB - TWS</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PT. Tiger Water Solutions — Daily Incoming &amp; SPB Record Report</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
-    :root {
-      --bg-body: #090d16;
-      --bg-card: #111827;
-      --bg-input: #1f2937;
-      --bg-hover: #273549;
-      --border: #334155;
-      --text-main: #f1f5f9;
-      --text-muted: #94a3b8;
-      --accent: #3b82f6;
-      --accent-hover: #2563eb;
-      --purple: #8b5cf6;
-      --purple-hover: #7c3aed;
-      --excel: #15803d;
-      --excel-hover: #166534;
-      --danger-bg: rgba(239, 68, 68, 0.15);
-      --danger-text: #f87171;
-    }
-
-    * {
-      box-sizing: border-box;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-
     body {
-      background: var(--bg-body);
-      color: var(--text-main);
-      margin: 0;
-      padding: 16px;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     }
 
-    .container {
-      max-width: 920px;
-      margin: 0 auto;
-      background: var(--bg-card);
-      padding: 20px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+    /* Gaya cetak laporan harian agar bersih di kertas */
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+      .print-only-header {
+        display: block !important;
+      }
+      .print-card {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+      }
     }
 
-    /* Tabs */
-    .tabs {
-      display: flex;
-      gap: 6px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 20px;
-      overflow-x: auto;
-    }
-
-    .tab-btn {
-      padding: 10px 14px;
-      border: none;
-      background: none;
-      font-weight: 600;
-      cursor: pointer;
-      color: var(--text-muted);
-      border-bottom: 2px solid transparent;
-      margin-bottom: -1px;
-      white-space: nowrap;
-      transition: color 0.15s, border-color 0.15s;
-    }
-
-    .tab-btn:hover { color: var(--text-main); }
-    .tab-btn.active { color: #60a5fa; border-bottom-color: #60a5fa; }
-    .tab-content { display: none; }
-    .tab-content.active { display: block; }
-
-    /* Forms */
-    .form-group { margin-bottom: 14px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
-
-    label {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      margin-bottom: 5px;
-      color: #cbd5e1;
-    }
-
-    input[type="text"],
-    input[type="password"],
-    input[type="date"],
-    input[type="number"],
-    input[type="file"] {
-      width: 100%;
-      padding: 9px 11px;
-      background: var(--bg-input);
-      color: var(--text-main);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      font-size: 13px;
-      outline: none;
-      transition: border-color 0.15s, background 0.15s;
-    }
-
-    input[type="file"] { padding: 7px 9px; font-size: 12px; }
-    input:focus { border-color: var(--accent); background: var(--bg-hover); }
-    input::placeholder { color: var(--text-muted); }
-    input[type="date"] { color-scheme: dark; }
-
-    .col-header {
-      display: grid;
-      grid-template-columns: 1.4fr 88px 1.2fr 38px;
-      gap: 8px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin-bottom: 6px;
-    }
-
-    .item-row {
-      display: grid;
-      grid-template-columns: 1.4fr 88px 1.2fr 38px;
-      gap: 8px;
-      margin-bottom: 10px;
-      align-items: center;
-      background: rgba(15, 23, 42, 0.5);
-      padding: 8px;
-      border-radius: 8px;
-      border: 1px solid rgba(51, 65, 85, 0.6);
-    }
-
-    .spb-row {
-      display: grid;
-      grid-template-columns: 2fr 0.7fr 0.6fr 0.6fr 0.9fr 1fr 36px;
-      gap: 6px;
-      margin-bottom: 8px;
-      align-items: center;
-      background: rgba(15, 23, 42, 0.5);
-      padding: 8px;
-      border-radius: 8px;
-      border: 1px solid rgba(51, 65, 85, 0.6);
-    }
-
-    .spb-col-header {
-      display: grid;
-      grid-template-columns: 2fr 0.7fr 0.6fr 0.6fr 0.9fr 1fr 36px;
-      gap: 6px;
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin-bottom: 6px;
-    }
-
-    .row-preview { grid-column: 1 / -1; display: none; margin-top: 2px; }
-    .row-preview img { max-height: 90px; border-radius: 5px; border: 1px solid var(--border); }
-
-    .preview-box { margin-top: 8px; display: none; }
-    .preview-box img { max-height: 220px; max-width: 100%; border-radius: 6px; border: 1px solid var(--border); }
-
-    .scan-box {
-      background: rgba(139, 92, 246, 0.08);
-      border: 1px dashed rgba(139, 92, 246, 0.5);
-      padding: 14px;
-      border-radius: 8px;
-      margin-bottom: 16px;
-    }
-
-    .key-drawer {
+    .print-only-header {
       display: none;
-      background: rgba(15, 23, 42, 0.75);
-      border: 1px solid var(--border);
-      padding: 12px;
-      border-radius: 8px;
-      margin-bottom: 12px;
-    }
-
-    .key-drawer.open { display: block; }
-
-    /* Buttons */
-    .btn {
-      padding: 10px 14px;
-      border: none;
-      border-radius: 6px;
-      font-weight: 600;
-      cursor: pointer;
-      font-size: 13px;
-      transition: background 0.15s, opacity 0.15s;
-    }
-
-    .btn-primary { background: var(--accent); color: #fff; width: 100%; margin-top: 10px; font-size: 14px; }
-    .btn-primary:hover { background: var(--accent-hover); }
-
-    .btn-ai { background: var(--purple); color: #fff; margin-top: 8px; width: 100%; }
-    .btn-ai:hover { background: var(--purple-hover); }
-
-    .btn-secondary {
-      background: var(--bg-input);
-      color: var(--text-main);
-      border: 1px solid var(--border);
-      font-size: 12px;
-      padding: 7px 12px;
-    }
-    .btn-secondary:hover { background: var(--bg-hover); }
-
-    .btn-danger {
-      background: var(--danger-bg);
-      color: var(--danger-text);
-      border: 1px solid rgba(239, 68, 68, 0.3);
-      padding: 8px;
-      text-align: center;
-    }
-    .btn-danger:hover { background: rgba(239, 68, 68, 0.25); }
-
-    .btn-excel { background: var(--excel); color: #fff; font-size: 12px; }
-    .btn-excel:hover { background: var(--excel-hover); }
-
-    .header-action {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .action-group { display: flex; gap: 8px; align-items: center; }
-
-    h2 { margin: 0; font-size: 18px; color: var(--text-main); }
-    .status { margin-top: 12px; font-size: 13px; text-align: center; font-weight: 600; min-height: 20px; }
-
-    @media (max-width: 720px) {
-      .grid-2, .grid-3 { grid-template-columns: 1fr; }
-      .col-header, .spb-col-header { display: none; }
-      .item-row { grid-template-columns: 1fr 82px 36px; }
-      .item-row .item-photo { grid-column: 1 / 3; }
-      .item-row .btn-danger { grid-column: 3; grid-row: 1; }
-      .spb-row { grid-template-columns: 1fr 1fr; }
-      .spb-row .spb-nama { grid-column: 1 / -1; }
-      .spb-row .btn-danger { grid-column: 1 / -1; }
     }
   </style>
 </head>
-<body>
+<body class="bg-slate-100 text-slate-900 min-h-screen antialiased selection:bg-amber-200 selection:text-slate-950">
+  <!-- Toast / Notifikasi Non-Blocking -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 no-print" aria-live="polite"></div>
 
-<div class="container">
-  <div class="tabs">
-    <button class="tab-btn active" onclick="switchTab('inbound', this)">📥 Kedatangan Barang</button>
-    <button class="tab-btn" onclick="switchTab('outbound', this)">📤 Output Barang</button>
-    <button class="tab-btn" onclick="switchTab('spb', this)">📄 Auto-Record SPB</button>
+  <!-- Header & KPI Strip -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 shadow-sm no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- Identitas Perusahaan -->
+        <div class="flex items-start sm:items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-amber-500 text-slate-950 font-extrabold flex items-center justify-center shrink-0 shadow-md">
+            TWS
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">
+                PT. Tiger Water Solutions
+              </h1>
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/30">
+                Cikarang Ops
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-300 mt-0.5">
+              Daily Incoming &amp; SPB Record Report — Pencatatan Kedatangan Barang &amp; AI Vision Autofill
+            </p>
+          </div>
+        </div>
+
+        <!-- Tombol Aksi Header -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <button
+            type="button"
+            id="btn-open-api-modal"
+            class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition cursor-pointer"
+            title="Atur Gemini API Key"
+          >
+            <span>🔑</span>
+            <span id="api-key-status-label">API Key AI</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-export-csv"
+            class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer shadow-sm"
+          >
+            <span>⬇️</span>
+            <span>Export CSV</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-export-excel"
+            class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold bg-teal-600 hover:bg-teal-500 text-white transition cursor-pointer shadow-sm"
+          >
+            <span>📊</span>
+            <span>Export Excel (.xls)</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-print-report"
+            class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 transition cursor-pointer shadow-sm"
+          >
+            <span>🖨️</span>
+            <span>Cetak Report</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Strip -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mt-5">
+        <div class="bg-slate-800/90 border border-slate-700/80 rounded-xl p-3.5 sm:p-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium uppercase tracking-wider text-slate-400">
+              Today's Incoming Count
+            </span>
+            <span class="text-base">📦</span>
+          </div>
+          <div class="mt-1.5 flex items-baseline gap-2">
+            <span id="kpi-today-count" class="text-2xl sm:text-3xl font-extrabold text-white">0</span>
+            <span class="text-xs text-slate-400" id="kpi-today-date-label">dokumen hari ini</span>
+          </div>
+        </div>
+
+        <div class="bg-slate-800/90 border border-slate-700/80 rounded-xl p-3.5 sm:p-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium uppercase tracking-wider text-slate-400">
+              Total Items Received
+            </span>
+            <span class="text-base">📋</span>
+          </div>
+          <div class="mt-1.5 flex items-baseline gap-2">
+            <span id="kpi-total-items" class="text-2xl sm:text-3xl font-extrabold text-amber-400">0</span>
+            <span class="text-xs text-slate-400" id="kpi-total-qty-label">total qty: 0</span>
+          </div>
+        </div>
+
+        <div class="bg-slate-800/90 border border-slate-700/80 rounded-xl p-3.5 sm:p-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium uppercase tracking-wider text-slate-400">
+              Open / Partial POs
+            </span>
+            <span class="text-base">⏳</span>
+          </div>
+          <div class="mt-1.5 flex items-baseline gap-2">
+            <span id="kpi-open-partial" class="text-2xl sm:text-3xl font-extrabold text-sky-400">0</span>
+            <span class="text-xs text-slate-400">parsial / cek fisik</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <!-- Header Khusus Saat Cetak -->
+    <div class="print-only-header mb-6 border-b-2 border-slate-900 pb-3">
+      <h1 class="text-xl font-bold text-slate-900">PT. TIGER WATER SOLUTIONS — DAILY INCOMING &amp; SPB RECORD REPORT</h1>
+      <p class="text-xs text-slate-600 mt-1" id="print-meta-info">Lokasi: Cikarang • Dicetak pada: -</p>
+    </div>
+
+    <!-- Navigasi Tab Utama -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6 no-print">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-200/80 p-1.5 rounded-xl border border-slate-300/70 w-full sm:w-auto">
+        <button
+          type="button"
+          id="tab-btn-record"
+          role="tab"
+          aria-selected="true"
+          class="flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-semibold bg-slate-900 text-white shadow-sm transition cursor-pointer"
+        >
+          <span>📸</span>
+          <span>Record Incoming (Foto + AI Autofill)</span>
+        </button>
+
+        <button
+          type="button"
+          id="tab-btn-report"
+          role="tab"
+          aria-selected="false"
+          class="flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-semibold text-slate-700 hover:bg-white/70 transition cursor-pointer"
+        >
+          <span>📑</span>
+          <span>Daily Incoming Report &amp; Log</span>
+          <span id="tab-log-badge" class="ml-1 px-2 py-0.5 text-xs rounded-full bg-slate-300 text-slate-800 font-bold">0</span>
+        </button>
+      </div>
+
+      <div class="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-500">
+        <span id="storage-indicator" class="inline-flex items-center gap-1.5 bg-white px-3 py-2 rounded-lg border border-slate-200 shadow-2xs">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span>Tersimpan otomatis di browser (LocalStorage)</span>
+        </span>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: RECORD INCOMING (FOTO + AI AUTOFILL)                           -->
+    <!-- ===================================================================== -->
+    <section id="tab-panel-record" role="tabpanel" class="space-y-6 no-print">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Kolom Kiri / Atas: Photo Capture & AI Vision Autofill -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">
+                1. Foto Dokumen &amp; AI Autofill
+              </h2>
+              <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                Ambil foto atau unggah Surat Jalan, TTB, DO, atau label barang untuk mengisi form otomatis.
+              </p>
+            </div>
+          </div>
+
+          <!-- Area Dropzone & Kamera -->
+          <div
+            id="dropzone-area"
+            class="border-2 border-dashed border-slate-300 hover:border-amber-500 bg-slate-50/70 hover:bg-amber-50/30 rounded-xl p-4 sm:p-5 text-center transition"
+          >
+            <input
+              type="file"
+              id="camera-input"
+              accept="image/*"
+              capture="environment"
+              class="hidden"
+            />
+            <input
+              type="file"
+              id="gallery-input"
+              accept="image/*"
+              class="hidden"
+            />
+
+            <div id="upload-placeholder" class="space-y-3">
+              <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mx-auto text-2xl">
+                📷
+              </div>
+              <div>
+                <p class="text-sm font-semibold text-slate-800">
+                  Ambil Foto / Upload Foto Surat Jalan / TTB / DO / Label Barang
+                </p>
+                <p class="text-xs text-slate-500 mt-1">
+                  Tarik &amp; lepas gambar ke sini, gunakan kamera belakang HP, atau pilih file dari galeri.
+                </p>
+              </div>
+              <div class="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  id="btn-trigger-camera"
+                  class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white transition cursor-pointer"
+                >
+                  <span>📸</span>
+                  <span>Buka Kamera</span>
+                </button>
+                <button
+                  type="button"
+                  id="btn-trigger-gallery"
+                  class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 transition cursor-pointer"
+                >
+                  <span>🖼️</span>
+                  <span>Pilih Gambar</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Preview Gambar -->
+            <div id="image-preview-wrapper" class="hidden space-y-3">
+              <div class="relative rounded-lg overflow-hidden border border-slate-200 bg-slate-900">
+                <img
+                  id="image-preview"
+                  src=""
+                  alt="Preview dokumen kedatangan barang"
+                  class="w-full max-h-72 object-contain mx-auto"
+                />
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                <span id="image-file-meta" class="truncate max-w-[200px] font-medium"></span>
+                <button
+                  type="button"
+                  id="btn-clear-image"
+                  class="text-rose-600 hover:text-rose-700 font-semibold cursor-pointer"
+                >
+                  ✕ Hapus Foto
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tombol Eksekusi AI Autofill & Sample Doc -->
+          <div class="space-y-2.5">
+            <button
+              type="button"
+              id="btn-run-ai-autofill"
+              class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-sm transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              <span id="ai-btn-icon">✨</span>
+              <span id="ai-btn-text">Jalankan AI Autofill (Gemini 2.5 Flash)</span>
+            </button>
+
+            <div class="flex flex-col sm:flex-row gap-2">
+              <button
+                type="button"
+                id="btn-sample-doc"
+                class="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition cursor-pointer"
+              >
+                <span>🧪</span>
+                <span>Sample Doc Autofill</span>
+              </button>
+
+              <button
+                type="button"
+                id="btn-reset-form"
+                class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition cursor-pointer"
+              >
+                <span>↺ Reset Form</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Status / Hasil Analisis AI atau Error Fallback -->
+          <div id="ai-status-box" class="hidden rounded-xl p-3.5 text-xs sm:text-sm border"></div>
+        </div>
+
+        <!-- Kolom Kanan / Bawah: Editable SPB-Style Incoming Form -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6">
+          <form id="incoming-form" class="space-y-6" novalidate>
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-200 pb-4">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">
+                  Format SPB-Style Record
+                </span>
+                <h2 class="text-base sm:text-lg font-bold text-slate-900">
+                  2. Form Kedatangan Barang Harian
+                </h2>
+              </div>
+              <span class="text-xs text-slate-500 bg-slate-100 px-3 py-1.5 rounded-lg font-medium self-start sm:self-auto">
+                Cikarang Warehouse / Workshop
+              </span>
+            </div>
+
+            <!-- Header Fields -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
+                <label for="field-tanggal-datang" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Tanggal Datang <span class="text-rose-600">*</span>
+                </label>
+                <input
+                  type="date"
+                  id="field-tanggal-datang"
+                  name="tanggalDatang"
+                  required
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none"
+                />
+              </div>
+
+              <div>
+                <label for="field-no-ttb" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  No. TTB / Reg <span class="text-rose-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="field-no-ttb"
+                  name="noTtb"
+                  placeholder="cth. TTB-TWS/2026-12-015"
+                  required
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none"
+                />
+              </div>
+
+              <div>
+                <label for="field-no-po" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  No. PO / Ref SPB
+                </label>
+                <input
+                  type="text"
+                  id="field-no-po"
+                  name="noPo"
+                  placeholder="cth. PO-2890 / SPB-2026-104"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none"
+                />
+              </div>
+
+              <div>
+                <label for="field-no-sj" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  No. Surat Jalan / DO
+                </label>
+                <input
+                  type="text"
+                  id="field-no-sj"
+                  name="noSj"
+                  placeholder="cth. SJ-2026-882"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none"
+                />
+              </div>
+
+              <div>
+                <label for="field-supplier" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Supplier / Pengirim <span class="text-rose-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="field-supplier"
+                  name="supplier"
+                  placeholder="cth. PT Obaja Prima Pratama"
+                  required
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none"
+                />
+              </div>
+
+              <div>
+                <label for="field-project" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Project Code / Name <span class="text-rose-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="field-project"
+                  name="project"
+                  placeholder="cth. 10173 - WWTP FUMIN"
+                  required
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none"
+                />
+              </div>
+
+              <div>
+                <label for="field-penerima" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Penerima
+                </label>
+                <input
+                  type="text"
+                  id="field-penerima"
+                  name="penerima"
+                  placeholder="cth. Ilham Ghiffari"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none"
+                />
+              </div>
+
+              <div class="sm:col-span-2">
+                <label for="field-status" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Status Kedatangan
+                </label>
+                <select
+                  id="field-status"
+                  name="status"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-900 bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none"
+                >
+                  <option value="Lengkap">Lengkap</option>
+                  <option value="Parsial">Parsial</option>
+                  <option value="Cek Fisik">Cek Fisik</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Dynamic Multi-Row Item Table -->
+            <div class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">
+                    Daftar Item Barang Datang
+                  </h3>
+                  <p class="text-xs text-slate-500">
+                    Tambah atau hapus baris item sesuai isi dokumen / hasil pemeriksaan fisik.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  id="btn-add-item-row"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white transition cursor-pointer"
+                >
+                  <span>+ Tambah Baris Item</span>
+                </button>
+              </div>
+
+              <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="min-w-full divide-y divide-slate-200 text-sm">
+                  <thead class="bg-slate-50 text-slate-700 text-xs uppercase tracking-wider">
+                    <tr>
+                      <th scope="col" class="px-3 py-2.5 text-left w-12">No</th>
+                      <th scope="col" class="px-3 py-2.5 text-left w-32">Item Code</th>
+                      <th scope="col" class="px-3 py-2.5 text-left min-w-[200px]">Nama Barang</th>
+                      <th scope="col" class="px-3 py-2.5 text-left w-28">Qty Datang</th>
+                      <th scope="col" class="px-3 py-2.5 text-left w-28">Satuan</th>
+                      <th scope="col" class="px-3 py-2.5 text-left min-w-[150px]">Remarks</th>
+                      <th scope="col" class="px-3 py-2.5 text-center w-14">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="items-table-body" class="divide-y divide-slate-200 bg-white">
+                    <!-- Diisi dinamis via JavaScript -->
+                  </tbody>
+                  <tfoot class="bg-slate-50 text-xs font-semibold text-slate-700">
+                    <tr>
+                      <td colspan="3" class="px-3 py-2.5 text-right">
+                        Total Baris Item: <span id="form-total-rows" class="text-slate-900 font-bold">0</span>
+                      </td>
+                      <td colspan="4" class="px-3 py-2.5 text-left">
+                        Total Qty Datang: <span id="form-total-qty" class="text-amber-700 font-bold">0</span>
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+
+            <!-- Submit Bar -->
+            <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 border-t border-slate-100">
+              <button
+                type="submit"
+                id="btn-save-incoming"
+                class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition cursor-pointer"
+              >
+                <span>💾</span>
+                <span>Simpan ke Daily Incoming Log</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: DAILY INCOMING REPORT & LOG                                    -->
+    <!-- ===================================================================== -->
+    <section id="tab-panel-report" role="tabpanel" class="hidden space-y-6">
+      <!-- Filter Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 print-card no-print">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">
+            Filter Laporan &amp; Riwayat Kedatangan
+          </h2>
+          <button
+            type="button"
+            id="btn-reset-filters"
+            class="text-xs font-semibold text-amber-700 hover:text-amber-800 self-start sm:self-auto cursor-pointer"
+          >
+            ↺ Reset Semua Filter
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div>
+            <label for="filter-date" class="block text-xs font-semibold text-slate-700 mb-1">
+              Tanggal Datang
+            </label>
+            <input
+              type="date"
+              id="filter-date"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-amber-500 outline-none"
+            />
+          </div>
+
+          <div>
+            <label for="filter-project" class="block text-xs font-semibold text-slate-700 mb-1">
+              Project
+            </label>
+            <select
+              id="filter-project"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 bg-white focus:border-amber-500 outline-none"
+            >
+              <option value="">Semua Project</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="filter-supplier" class="block text-xs font-semibold text-slate-700 mb-1">
+              Supplier
+            </label>
+            <select
+              id="filter-supplier"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 bg-white focus:border-amber-500 outline-none"
+            >
+              <option value="">Semua Supplier</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="filter-search" class="block text-xs font-semibold text-slate-700 mb-1">
+              Kata Kunci (TTB / PO / SJ / Item)
+            </label>
+            <input
+              type="search"
+              id="filter-search"
+              placeholder="Cari no. TTB, PO, atau barang..."
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-amber-500 outline-none"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Ringkasan & Tabel Log Incoming -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-card">
+        <div class="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">
+              Daftar Catatan Kedatangan Barang (SPB / TTB Log)
+            </h3>
+            <p id="report-summary-text" class="text-xs text-slate-500 mt-0.5">
+              Menampilkan 0 catatan
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <button
+              type="button"
+              id="btn-report-csv"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition cursor-pointer"
+            >
+              <span>⬇️</span>
+              <span>Export CSV Hasil Filter</span>
+            </button>
+            <button
+              type="button"
+              id="btn-report-print"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 transition cursor-pointer"
+            >
+              <span>🖨️</span>
+              <span>Print Report</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-900 text-white text-xs uppercase tracking-wider">
+              <tr>
+                <th scope="col" class="px-4 py-3 text-left">No. TTB</th>
+                <th scope="col" class="px-4 py-3 text-left">Tanggal</th>
+                <th scope="col" class="px-4 py-3 text-left">No. PO / SJ</th>
+                <th scope="col" class="px-4 py-3 text-left">Supplier</th>
+                <th scope="col" class="px-4 py-3 text-left">Project</th>
+                <th scope="col" class="px-4 py-3 text-center">Total Item</th>
+                <th scope="col" class="px-4 py-3 text-right">Total Qty</th>
+                <th scope="col" class="px-4 py-3 text-center">Status</th>
+                <th scope="col" class="px-4 py-3 text-center no-print">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="incoming-log-tbody" class="divide-y divide-slate-200 bg-white">
+              <!-- Diisi via JavaScript -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL DETAIL RECORD                                                   -->
+  <!-- ===================================================================== -->
+  <div
+    id="detail-modal"
+    class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-2xs flex items-center justify-center p-4 no-print"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="detail-modal-title"
+  >
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-5">
+      <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-3">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Detail Dokumen Kedatangan</span>
+          <h3 id="detail-modal-title" class="text-lg font-bold text-slate-900">Detail TTB</h3>
+        </div>
+        <button
+          type="button"
+          id="btn-close-detail-modal"
+          class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center cursor-pointer"
+          aria-label="Tutup modal detail"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div id="detail-modal-body" class="space-y-4 text-sm">
+        <!-- Diisi dinamis via JS -->
+      </div>
+
+      <div class="pt-3 border-t border-slate-200 flex justify-end">
+        <button
+          type="button"
+          id="btn-close-detail-modal-bottom"
+          class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
+        >
+          Tutup
+        </button>
+      </div>
+    </div>
   </div>
 
-  <!-- TAB 1: KEDATANGAN BARANG -->
-  <div id="inbound" class="tab-content active">
-    <div class="header-action">
-      <h2>Input Kedatangan</h2>
-      <button class="btn btn-excel" onclick="exportExcel('inbound_items', 'Data_Kedatangan')">⬇ Download Excel</button>
-    </div>
-
-    <div class="form-group">
-      <label>Tanggal Kedatangan / Invoice</label>
-      <input type="date" id="in-tanggal" required>
-    </div>
-
-    <div class="form-group">
-      <label>Nama Supplier</label>
-      <input type="text" id="in-supplier" placeholder="Contoh: PT Baja Perkasa" required>
-    </div>
-
-    <div class="form-group">
-      <label>Foto Surat Jalan (Opsional)</label>
-      <input type="file" id="in-sj-foto" accept="image/*" capture="environment" onchange="previewSingleImage(this, 'in-sj-preview')">
-      <div id="in-sj-preview" class="preview-box"><img></div>
-    </div>
-
-    <div class="form-group">
-      <label>Daftar Barang</label>
-      <div class="col-header">
-        <span>Nama Barang</span>
-        <span>Qty</span>
-        <span>Foto Barang</span>
-        <span></span>
+  <!-- ===================================================================== -->
+  <!-- MODAL KONFIRMASI HAPUS RECORD                                         -->
+  <!-- ===================================================================== -->
+  <div
+    id="delete-modal"
+    class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-2xs flex items-center justify-center p-4 no-print"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="delete-modal-title"
+  >
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-5 sm:p-6 space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-lg shrink-0">
+          !
+        </div>
+        <div>
+          <h3 id="delete-modal-title" class="text-base font-bold text-slate-900">Hapus Catatan Kedatangan?</h3>
+          <p id="delete-modal-desc" class="text-xs sm:text-sm text-slate-600 mt-0.5">
+            Tindakan ini akan menghapus catatan dari penyimpanan lokal browser.
+          </p>
+        </div>
       </div>
-      <div id="in-items-container"></div>
-      <button type="button" class="btn btn-secondary" onclick="addItemRow('in-items-container')">+ Tambah Barang</button>
-    </div>
 
-    <button type="button" class="btn btn-primary" onclick="submitInbound()">Simpan Kedatangan</button>
-    <div id="in-status" class="status"></div>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button
+          type="button"
+          id="btn-cancel-delete"
+          class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer"
+        >
+          Batal
+        </button>
+        <button
+          type="button"
+          id="btn-confirm-delete"
+          class="px-4 py-2.5 rounded-xl text-sm font-bold bg-rose-600 hover:bg-rose-500 text-white cursor-pointer"
+        >
+          Ya, Hapus
+        </button>
+      </div>
+    </div>
   </div>
 
-  <!-- TAB 2: OUTPUT BARANG -->
-  <div id="outbound" class="tab-content">
-    <div class="header-action">
-      <h2>Input Pengeluaran / Kirim</h2>
-      <button class="btn btn-excel" onclick="exportExcel('outbound_items', 'Data_Output_Barang')">⬇ Download Excel</button>
-    </div>
-
-    <div class="form-group">
-      <label>Nama Project</label>
-      <input type="text" id="out-project" placeholder="Contoh: Tank EX105/4" required>
-    </div>
-
-    <div class="form-group">
-      <label>Tujuan Pengiriman</label>
-      <input type="text" id="out-tujuan" placeholder="Contoh: Site Cikarang / Workshop" required>
-    </div>
-
-    <div class="form-group">
-      <label>Foto Surat Jalan (Opsional)</label>
-      <input type="file" id="out-sj-foto" accept="image/*" capture="environment" onchange="previewSingleImage(this, 'out-sj-preview')">
-      <div id="out-sj-preview" class="preview-box"><img></div>
-    </div>
-
-    <div class="form-group">
-      <label>Daftar Barang</label>
-      <div class="col-header">
-        <span>Nama Barang</span>
-        <span>Qty</span>
-        <span>Foto Barang</span>
-        <span></span>
+  <!-- ===================================================================== -->
+  <!-- MODAL PENGATURAN GEMINI API KEY                                       -->
+  <!-- ===================================================================== -->
+  <div
+    id="api-key-modal"
+    class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-2xs flex items-center justify-center p-4 no-print"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="api-key-modal-title"
+  >
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-lg w-full p-5 sm:p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Gemini Vision Config</span>
+          <h3 id="api-key-modal-title" class="text-lg font-bold text-slate-900">Pengaturan Gemini API Key</h3>
+        </div>
+        <button
+          type="button"
+          id="btn-close-api-modal"
+          class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center cursor-pointer"
+        >
+          ✕
+        </button>
       </div>
-      <div id="out-items-container"></div>
-      <button type="button" class="btn btn-secondary" onclick="addItemRow('out-items-container')">+ Tambah Barang</button>
-    </div>
 
-    <button type="button" class="btn btn-primary" onclick="submitOutbound()">Simpan Output Barang</button>
-    <div id="out-status" class="status"></div>
+      <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+        Masukkan Gemini API Key untuk mengaktifkan pembacaan foto otomatis (<code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800">gemini-2.5-flash</code>). Key disimpan lokal di browser ini. Jika belum memiliki key atau sedang offline, Anda tetap bisa memakai <strong>Sample Doc Autofill</strong> atau mengisi form secara manual.
+      </p>
+
+      <div>
+        <label for="input-gemini-api-key" class="block text-xs font-semibold text-slate-700 mb-1.5">
+          Gemini API Key
+        </label>
+        <input
+          type="password"
+          id="input-gemini-api-key"
+          placeholder="AIzaSy..."
+          class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-amber-500 outline-none"
+        />
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+        <button
+          type="button"
+          id="btn-clear-api-key"
+          class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
+        >
+          Hapus Key
+        </button>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            id="btn-cancel-api-modal"
+            class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            id="btn-save-api-key"
+            class="px-4 py-2.5 rounded-xl text-sm font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer"
+          >
+            Simpan Key
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <!-- TAB 3: AUTO-RECORD SPB -->
-  <div id="spb" class="tab-content">
-    <div class="header-action">
-      <h2>Auto-Record SPB (dari Gambar WA)</h2>
-      <div class="action-group">
-        <button type="button" class="btn btn-secondary" onclick="toggleKeyDrawer()">⚙ Pengaturan Key</button>
-        <button class="btn btn-excel" onclick="exportExcel('spb_items', 'Rekap_SPB')">⬇ Download Excel SPB</button>
-      </div>
-    </div>
+  <script>
+    /**
+     * PT. Tiger Water Solutions — Daily Incoming & SPB Record Report
+     * Aplikasi 1-file dengan persistensi LocalStorage, kamera/upload foto,
+     * Gemini 2.5 Flash Vision autofill, sample doc autofill, filter, export CSV/Excel, dan cetak.
+     */
+    (function () {
+      'use strict';
 
-    <div id="key-drawer" class="key-drawer">
-      <div class="form-group" style="margin-bottom:0;">
-        <label>Gemini API Key (Tersimpan lokal di browser ini saja, tidak masuk kode GitHub)</label>
-        <input type="password" id="gemini-key" placeholder="Paste Gemini API Key Anda lalu tutup panel" onchange="saveGeminiKey()">
-      </div>
-    </div>
-
-    <div class="scan-box">
-      <div class="form-group" style="margin-bottom:0;">
-        <label>Upload Screenshot / Foto SPB dari WhatsApp</label>
-        <input type="file" id="spb-foto" accept="image/*" onchange="previewSingleImage(this, 'spb-preview')">
-        <div id="spb-preview" class="preview-box"><img></div>
-        <button type="button" class="btn btn-ai" onclick="scanSpbWithAI()">✨ Auto-Baca Isi Gambar SPB</button>
-      </div>
-    </div>
-
-    <div class="grid-3">
-      <div class="form-group">
-        <label>No SPB</label>
-        <input type="text" id="spb-no" placeholder="10191-SPB-2026-003">
-      </div>
-      <div class="form-group">
-        <label>Hari, Tanggal</label>
-        <input type="text" id="spb-tanggal" placeholder="Tuesday, 08 December 2026">
-      </div>
-      <div class="form-group">
-        <label>REV</label>
-        <input type="text" id="spb-rev" placeholder="0">
-      </div>
-    </div>
-
-    <div class="grid-2">
-      <div class="form-group">
-        <label>Proyek</label>
-        <input type="text" id="spb-proyek" placeholder="EX105/3 Salatiga">
-      </div>
-      <div class="form-group">
-        <label>No. Project</label>
-        <input type="text" id="spb-no-project" placeholder="10191">
-      </div>
-    </div>
-
-    <div class="grid-2">
-      <div class="form-group">
-        <label>Kepada Yth</label>
-        <input type="text" id="spb-kepada" placeholder="Ibu Yuni / Purchasing">
-      </div>
-      <div class="form-group">
-        <label>Request By</label>
-        <input type="text" id="spb-request" placeholder="M YUSUP">
-      </div>
-    </div>
-
-    <div class="grid-2">
-      <div class="form-group">
-        <label>Alamat Pengiriman</label>
-        <input type="text" id="spb-alamat" placeholder="Workshop PT Tiger water solutions (WS3)">
-      </div>
-      <div class="form-group">
-        <label>Status TTD / Approval</label>
-        <input type="text" id="spb-ttd" placeholder="Prepared & Checked (Menunggu Director)">
-      </div>
-    </div>
-
-    <div class="form-group">
-      <label>Daftar Permintaan Bahan / Material</label>
-      <div class="spb-col-header">
-        <span>Jenis Barang / Spesifikasi</span>
-        <span>Dimensi</span>
-        <span>Satuan</span>
-        <span>Qty</span>
-        <span>Target Datang</span>
-        <span>Keterangan</span>
-        <span></span>
-      </div>
-      <div id="spb-items-container"></div>
-      <button type="button" class="btn btn-secondary" onclick="addSpbRow()">+ Tambah Baris SPB</button>
-    </div>
-
-    <button type="button" class="btn btn-primary" onclick="submitSpb()">Simpan Rekap SPB</button>
-    <div id="spb-status" class="status"></div>
-  </div>
-</div>
-
-<script>
-  const SUPABASE_URL = 'https://akecspivuysgkchntzbo.supabase.co';
-  const SUPABASE_ANON_KEY = 'sb_publishable_tEF72TRVgj3-a32GS6OTyw_cuSYChoa';
-  const BUCKET_NAME = 'warehouse-photos';
-  const DRIVE_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbyVKEkMvK5XP0gRbaWW-LJOeX9XFxiE5KK4vO6gKOaAAVFnrU85s88J7N_g9rGarrfH/exec';
-  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-  document.getElementById('in-tanggal').valueAsDate = new Date();
-  const savedKey = localStorage.getItem('tws_gemini_key') || '';
-  document.getElementById('gemini-key').value = savedKey;
-  if (!savedKey) {
-    document.getElementById('key-drawer').classList.add('open');
-  }
-
-  addItemRow('in-items-container');
-  addItemRow('out-items-container');
-  addSpbRow();
-
-  function toggleKeyDrawer() {
-    document.getElementById('key-drawer').classList.toggle('open');
-  }
-
-  function saveGeminiKey() {
-    const val = document.getElementById('gemini-key').value.trim();
-    localStorage.setItem('tws_gemini_key', val);
-  }
-
-  function switchTab(tabId, btnEl) {
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-    if (btnEl) btnEl.classList.add('active');
-    document.getElementById(tabId).classList.add('active');
-  }
-
-  function previewSingleImage(inputEl, previewId) {
-    const box = document.getElementById(previewId);
-    const img = box.querySelector('img');
-    const file = inputEl.files[0];
-    if (!file) { box.style.display = 'none'; img.src = ''; return; }
-    const reader = new FileReader();
-    reader.onload = e => { img.src = e.target.result; box.style.display = 'block'; };
-    reader.readAsDataURL(file);
-  }
-
-  function previewRowImage(inputEl) {
-    const row = inputEl.closest('.item-row');
-    const box = row.querySelector('.row-preview');
-    const img = box.querySelector('img');
-    const file = inputEl.files[0];
-    if (!file) { box.style.display = 'none'; img.src = ''; return; }
-    const reader = new FileReader();
-    reader.onload = e => { img.src = e.target.result; box.style.display = 'block'; };
-    reader.readAsDataURL(file);
-  }
-
-  function compressImage(file, maxWidth = 1280, quality = 0.8) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = event => {
-        const img = new Image();
-        img.onload = () => {
-          const scale = img.width > maxWidth ? maxWidth / img.width : 1;
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.round(img.width * scale);
-          canvas.height = Math.round(img.height * scale);
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          canvas.toBlob(
-            blob => blob ? resolve(blob) : reject(new Error('Gagal mengompres gambar.')),
-            'image/jpeg',
-            quality
-          );
-        };
-        img.onerror = () => reject(new Error('File gambar tidak valid.'));
-        img.src = event.target.result;
+      // Kunci penyimpanan LocalStorage
+      const STORAGE_KEYS = {
+        RECORDS: 'tws_daily_incoming_records_v1',
+        API_KEY: 'tws_gemini_api_key_v1'
       };
-      reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
-      reader.readAsDataURL(file);
-    });
-  }
 
-  function blobToBase64(blob) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result.split(',')[1]);
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-  }
+      // Konfigurasi default jika runtime tidak menyuntikkan key
+      const DEFAULT_CONFIGURED_API_KEY = '';
 
-  async function syncIncomingToDrive(tanggal, supplier, sjBlob, itemsWithBlobs) {
-    if (!DRIVE_WEBHOOK_URL) return false;
-    const sjBase64 = sjBlob ? await blobToBase64(sjBlob) : null;
-    const driveItems = await Promise.all(
-      itemsWithBlobs.map(async item => ({
-        nama_barang: item.nama_barang,
-        qty: item.qty,
-        foto_base64: item.compressedBlob ? await blobToBase64(item.compressedBlob) : null
-      }))
-    );
+      // Data awal contoh agar log & KPI langsung terasa hidup dan mudah diuji
+      function getTodayISO() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      }
 
-    await fetch(DRIVE_WEBHOOK_URL, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        tanggal,
-        supplier,
-        surat_jalan_base64: sjBase64,
-        items: driveItems
-      })
-    });
-    return true;
-  }
+      function createSeedRecords() {
+        const today = getTodayISO();
+        return [
+          {
+            id: 'rec-seed-1',
+            tanggalDatang: today,
+            noTtb: 'TTB-TWS/2026-12-001',
+            noPo: 'PO-2891 / SPB-2026-108',
+            noSj: 'SJ-OPP-8841',
+            supplier: 'PT. OBAJA PRIMA PRATAMA',
+            project: '10173 - WWTP FUMIN',
+            penerima: 'Ilham Ghiffari',
+            status: 'Lengkap',
+            hasPhoto: false,
+            photoName: '',
+            createdAt: new Date().toISOString(),
+            items: [
+              {
+                itemCode: 'A0104',
+                namaBarang: 'UNP 100 x 50 x 5 mm (Panjang 6m)',
+                qtyDatang: 24,
+                satuan: 'BTG',
+                remarks: 'Kondisi lurus, bebas karat berat'
+              },
+              {
+                itemCode: 'B0210',
+                namaBarang: 'FLANGE JIS 10K 4 INCH WELDING NECK',
+                qtyDatang: 12,
+                satuan: 'PCS',
+                remarks: 'Sesuai spesifikasi PO'
+              }
+            ]
+          },
+          {
+            id: 'rec-seed-2',
+            tanggalDatang: today,
+            noTtb: 'TTB-TWS/2026-12-002',
+            noPo: 'PO-2895 / SPB-2026-112',
+            noSj: 'SJ-CSA-3092',
+            supplier: 'CV CITRA SUKSES ABADI',
+            project: 'WS TWS-STOCK',
+            penerima: 'Ilham Ghiffari',
+            status: 'Parsial',
+            hasPhoto: false,
+            photoName: '',
+            createdAt: new Date(Date.now() - 3600 * 1000).toISOString(),
+            items: [
+              {
+                itemCode: 'C0019',
+                namaBarang: 'RESIN FRP UPVC GENERAL PURPOSE',
+                qtyDatang: 10,
+                satuan: 'DRUM',
+                remarks: 'Sisa 5 drum menyusul pengiriman berikut'
+              }
+            ]
+          },
+          {
+            id: 'rec-seed-3',
+            tanggalDatang: '2026-12-16',
+            noTtb: 'TTB-TWS/2026-12-003',
+            noPo: 'PO-2877 / SPB-2026-099',
+            noSj: 'SJ-KMS-5510',
+            supplier: 'PT KAIROS MULTI SEJAHTERA',
+            project: '10187 - FRP GILI MENO LOMBOK',
+            penerima: 'Admin Gudang Cikarang',
+            status: 'Cek Fisik',
+            hasPhoto: false,
+            photoName: '',
+            createdAt: new Date(Date.now() - 86400 * 1000).toISOString(),
+            items: [
+              {
+                itemCode: 'D0402',
+                namaBarang: 'VALVE GATE FLANGE 6 INCH PN16',
+                qtyDatang: 4,
+                satuan: 'UNIT',
+                remarks: 'Menunggu pengecekan tekanan & kelengkapan baut'
+              }
+            ]
+          }
+        ];
+      }
 
-  async function uploadPhoto(file, folderName, preCompressedBlob = null) {
-    if (!file && !preCompressedBlob) return null;
-    const compressedBlob = preCompressedBlob || await compressImage(file);
-    const filePath = `${folderName}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
-    const { error: uploadError } = await db.storage
-      .from(BUCKET_NAME)
-      .upload(filePath, compressedBlob, { contentType: 'image/jpeg' });
-    if (uploadError) throw uploadError;
-    const { data } = db.storage.from(BUCKET_NAME).getPublicUrl(filePath);
-    return data.publicUrl;
-  }
+      // State aplikasi
+      const state = {
+        records: [],
+        activeTab: 'record',
+        photoBase64: '',
+        photoMimeType: '',
+        photoName: '',
+        isAnalyzing: false,
+        pendingDeleteId: null
+      };
 
-  function addItemRow(containerId) {
-    const container = document.getElementById(containerId);
-    const index = container.children.length + 1;
-    const row = document.createElement('div');
-    row.className = 'item-row';
-    row.innerHTML = `
-      <input type="text" class="item-name" placeholder="Nama Barang ${index}" required>
-      <input type="number" class="item-qty" placeholder="Qty" min="1" step="any" required>
-      <input type="file" class="item-photo" accept="image/*" capture="environment" onchange="previewRowImage(this)">
-      <button type="button" class="btn btn-danger" onclick="this.parentElement.remove()" title="Hapus">✕</button>
-      <div class="row-preview"><img></div>
-    `;
-    container.appendChild(row);
-  }
+      // Referensi elemen DOM
+      const dom = {
+        toastContainer: document.getElementById('toast-container'),
+        apiKeyStatusLabel: document.getElementById('api-key-status-label'),
+        kpiTodayCount: document.getElementById('kpi-today-count'),
+        kpiTodayDateLabel: document.getElementById('kpi-today-date-label'),
+        kpiTotalItems: document.getElementById('kpi-total-items'),
+        kpiTotalQtyLabel: document.getElementById('kpi-total-qty-label'),
+        kpiOpenPartial: document.getElementById('kpi-open-partial'),
+        printMetaInfo: document.getElementById('print-meta-info'),
 
-  function addSpbRow(item = {}) {
-    const container = document.getElementById('spb-items-container');
-    const row = document.createElement('div');
-    row.className = 'spb-row';
-    row.innerHTML = `
-      <input type="text" class="spb-nama" placeholder="Jenis Barang / Spesifikasi" value="${(item.jenis_barang || '').replace(/"/g, '&quot;')}">
-      <input type="text" class="spb-dimensi" placeholder="Dimensi" value="${(item.dimensi || '').replace(/"/g, '&quot;')}">
-      <input type="text" class="spb-satuan" placeholder="Satuan" value="${(item.satuan || '').replace(/"/g, '&quot;')}">
-      <input type="number" class="spb-qty" placeholder="Qty" step="any" value="${item.qty ?? ''}">
-      <input type="text" class="spb-target" placeholder="Target Datang" value="${(item.target_datang || '').replace(/"/g, '&quot;')}">
-      <input type="text" class="spb-ket" placeholder="Keterangan" value="${(item.keterangan || '').replace(/"/g, '&quot;')}">
-      <button type="button" class="btn btn-danger" onclick="this.parentElement.remove()" title="Hapus">✕</button>
-    `;
-    container.appendChild(row);
-  }
+        // Tabs
+        tabBtnRecord: document.getElementById('tab-btn-record'),
+        tabBtnReport: document.getElementById('tab-btn-report'),
+        tabPanelRecord: document.getElementById('tab-panel-record'),
+        tabPanelReport: document.getElementById('tab-panel-report'),
+        tabLogBadge: document.getElementById('tab-log-badge'),
 
-  function fileToBase64(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result.split(',')[1]);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-  }
+        // Photo & AI
+        dropzoneArea: document.getElementById('dropzone-area'),
+        cameraInput: document.getElementById('camera-input'),
+        galleryInput: document.getElementById('gallery-input'),
+        btnTriggerCamera: document.getElementById('btn-trigger-camera'),
+        btnTriggerGallery: document.getElementById('btn-trigger-gallery'),
+        uploadPlaceholder: document.getElementById('upload-placeholder'),
+        imagePreviewWrapper: document.getElementById('image-preview-wrapper'),
+        imagePreview: document.getElementById('image-preview'),
+        imageFileMeta: document.getElementById('image-file-meta'),
+        btnClearImage: document.getElementById('btn-clear-image'),
+        btnRunAiAutofill: document.getElementById('btn-run-ai-autofill'),
+        aiBtnIcon: document.getElementById('ai-btn-icon'),
+        aiBtnText: document.getElementById('ai-btn-text'),
+        btnSampleDoc: document.getElementById('btn-sample-doc'),
+        btnResetForm: document.getElementById('btn-reset-form'),
+        aiStatusBox: document.getElementById('ai-status-box'),
 
-  async function scanSpbWithAI() {
-    const apiKey = document.getElementById('gemini-key').value.trim();
-    const file = document.getElementById('spb-foto').files[0];
-    const statusEl = document.getElementById('spb-status');
+        // Form
+        incomingForm: document.getElementById('incoming-form'),
+        fieldTanggalDatang: document.getElementById('field-tanggal-datang'),
+        fieldNoTtb: document.getElementById('field-no-ttb'),
+        fieldNoPo: document.getElementById('field-no-po'),
+        fieldNoSj: document.getElementById('field-no-sj'),
+        fieldSupplier: document.getElementById('field-supplier'),
+        fieldProject: document.getElementById('field-project'),
+        fieldPenerima: document.getElementById('field-penerima'),
+        fieldStatus: document.getElementById('field-status'),
+        btnAddItemRow: document.getElementById('btn-add-item-row'),
+        itemsTableBody: document.getElementById('items-table-body'),
+        formTotalRows: document.getElementById('form-total-rows'),
+        formTotalQty: document.getElementById('form-total-qty'),
 
-    if (!apiKey) {
-      document.getElementById('key-drawer').classList.add('open');
-      statusEl.style.color = '#f87171';
-      statusEl.textContent = 'Isi Gemini API Key dulu di panel Pengaturan Key.';
-      return;
-    }
-    if (!file) {
-      statusEl.style.color = '#f87171';
-      statusEl.textContent = 'Pilih gambar screenshot SPB terlebih dahulu.';
-      return;
-    }
+        // Filters & Log Table
+        filterDate: document.getElementById('filter-date'),
+        filterProject: document.getElementById('filter-project'),
+        filterSupplier: document.getElementById('filter-supplier'),
+        filterSearch: document.getElementById('filter-search'),
+        btnResetFilters: document.getElementById('btn-reset-filters'),
+        reportSummaryText: document.getElementById('report-summary-text'),
+        incomingLogTbody: document.getElementById('incoming-log-tbody'),
 
-    statusEl.style.color = '#a78bfa';
-    statusEl.textContent = 'AI sedang membaca seluruh tabel & header SPB...';
+        // Export & Print
+        btnExportCsv: document.getElementById('btn-export-csv'),
+        btnReportCsv: document.getElementById('btn-report-csv'),
+        btnExportExcel: document.getElementById('btn-export-excel'),
+        btnPrintReport: document.getElementById('btn-print-report'),
+        btnReportPrint: document.getElementById('btn-report-print'),
 
-    try {
-      const base64Data = await fileToBase64(file);
-      const prompt = `Ekstrak semua data dari dokumen Surat Permintaan Bahan / Material (SPB) pada gambar ini menjadi JSON murni tanpa markdown.
-Struktur JSON wajib:
+        // Detail Modal
+        detailModal: document.getElementById('detail-modal'),
+        detailModalTitle: document.getElementById('detail-modal-title'),
+        detailModalBody: document.getElementById('detail-modal-body'),
+        btnCloseDetailModal: document.getElementById('btn-close-detail-modal'),
+        btnCloseDetailModalBottom: document.getElementById('btn-close-detail-modal-bottom'),
+
+        // Delete Modal
+        deleteModal: document.getElementById('delete-modal'),
+        deleteModalDesc: document.getElementById('delete-modal-desc'),
+        btnCancelDelete: document.getElementById('btn-cancel-delete'),
+        btnConfirmDelete: document.getElementById('btn-confirm-delete'),
+
+        // API Key Modal
+        btnOpenApiModal: document.getElementById('btn-open-api-modal'),
+        apiKeyModal: document.getElementById('api-key-modal'),
+        inputGeminiApiKey: document.getElementById('input-gemini-api-key'),
+        btnCloseApiModal: document.getElementById('btn-close-api-modal'),
+        btnCancelApiModal: document.getElementById('btn-cancel-api-modal'),
+        btnSaveApiKey: document.getElementById('btn-save-api-key'),
+        btnClearApiKey: document.getElementById('btn-clear-api-key')
+      };
+
+      // =====================================================================
+      // UTILITAS & TOAST
+      // =====================================================================
+      function showToast(message, type = 'info') {
+        const styleMap = {
+          success: 'bg-emerald-900 text-emerald-50 border-emerald-700',
+          error: 'bg-rose-900 text-rose-50 border-rose-700',
+          warning: 'bg-amber-950 text-amber-100 border-amber-700',
+          info: 'bg-slate-900 text-slate-100 border-slate-700'
+        };
+
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto border rounded-xl px-4 py-3 text-xs sm:text-sm font-medium shadow-lg transition transform duration-200 ${styleMap[type] || styleMap.info}`;
+        toast.textContent = message;
+        dom.toastContainer.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(8px)';
+          setTimeout(() => toast.remove(), 220);
+        }, 3600);
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatNumber(num) {
+        const n = Number(num) || 0;
+        return new Intl.NumberFormat('id-ID', {
+          maximumFractionDigits: 2
+        }).format(n);
+      }
+
+      function getEffectiveApiKey() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEYS.API_KEY);
+          if (saved && saved.trim()) return saved.trim();
+        } catch (err) {
+          // Abaikan error akses localStorage
+        }
+        return DEFAULT_CONFIGURED_API_KEY.trim();
+      }
+
+      function updateApiKeyBadge() {
+        const key = getEffectiveApiKey();
+        if (key) {
+          dom.apiKeyStatusLabel.textContent = 'API Key Aktif';
+        } else {
+          dom.apiKeyStatusLabel.textContent = 'Atur API Key';
+        }
+      }
+
+      function setAiStatusBox(message, variant = 'info') {
+        const variantClasses = {
+          info: 'bg-sky-50 text-sky-900 border-sky-200',
+          success: 'bg-emerald-50 text-emerald-900 border-emerald-200',
+          warning: 'bg-amber-50 text-amber-900 border-amber-200',
+          error: 'bg-rose-50 text-rose-900 border-rose-200'
+        };
+        dom.aiStatusBox.className = `rounded-xl p-3.5 text-xs sm:text-sm border ${variantClasses[variant] || variantClasses.info}`;
+        dom.aiStatusBox.innerHTML = message;
+        dom.aiStatusBox.classList.remove('hidden');
+      }
+
+      function hideAiStatusBox() {
+        dom.aiStatusBox.classList.add('hidden');
+        dom.aiStatusBox.innerHTML = '';
+      }
+
+      // =====================================================================
+      // PERSISTENSI LOCALSTORAGE
+      // =====================================================================
+      function loadRecords() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.RECORDS);
+          if (!raw) {
+            const seeded = createSeedRecords();
+            saveRecords(seeded);
+            return seeded;
+          }
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (err) {
+          showToast('Gagal membaca data tersimpan, memuat data awal.', 'warning');
+          return createSeedRecords();
+        }
+      }
+
+      function saveRecords(recordsList) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(recordsList));
+        } catch (err) {
+          showToast('Penyimpanan penuh atau diblokir browser.', 'error');
+        }
+      }
+
+      // =====================================================================
+      // NAVIGASI TAB
+      // =====================================================================
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        const isRecord = tabName === 'record';
+
+        dom.tabPanelRecord.classList.toggle('hidden', !isRecord);
+        dom.tabPanelReport.classList.toggle('hidden', isRecord);
+
+        dom.tabBtnRecord.setAttribute('aria-selected', String(isRecord));
+        dom.tabBtnReport.setAttribute('aria-selected', String(!isRecord));
+
+        if (isRecord) {
+          dom.tabBtnRecord.className = 'flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-semibold bg-slate-900 text-white shadow-sm transition cursor-pointer';
+          dom.tabBtnReport.className = 'flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-semibold text-slate-700 hover:bg-white/70 transition cursor-pointer';
+        } else {
+          dom.tabBtnReport.className = 'flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-semibold bg-slate-900 text-white shadow-sm transition cursor-pointer';
+          dom.tabBtnRecord.className = 'flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-semibold text-slate-700 hover:bg-white/70 transition cursor-pointer';
+          renderReportTab();
+        }
+      }
+
+      // =====================================================================
+      // KPI & RINGKASAN
+      // =====================================================================
+      function updateKpis() {
+        const today = getTodayISO();
+        const todayRecords = state.records.filter((r) => r.tanggalDatang === today);
+
+        let totalItemRows = 0;
+        let totalQtySum = 0;
+        let openPartialCount = 0;
+
+        state.records.forEach((rec) => {
+          const items = Array.isArray(rec.items) ? rec.items : [];
+          totalItemRows += items.length;
+          items.forEach((it) => {
+            totalQtySum += Number(it.qtyDatang) || 0;
+          });
+          if (rec.status === 'Parsial' || rec.status === 'Cek Fisik') {
+            openPartialCount += 1;
+          }
+        });
+
+        dom.kpiTodayCount.textContent = String(todayRecords.length);
+        dom.kpiTodayDateLabel.textContent = `dokumen (${today})`;
+        dom.kpiTotalItems.textContent = String(totalItemRows);
+        dom.kpiTotalQtyLabel.textContent = `total qty: ${formatNumber(totalQtySum)}`;
+        dom.kpiOpenPartial.textContent = String(openPartialCount);
+        dom.tabLogBadge.textContent = String(state.records.length);
+      }
+
+      // =====================================================================
+      // TABEL ITEM DINAMIS PADA FORM
+      // =====================================================================
+      function createItemRowElement(item = {}) {
+        const tr = document.createElement('tr');
+        tr.className = 'item-row hover:bg-slate-50/80';
+
+        tr.innerHTML = `
+          <td class="px-3 py-2 text-xs font-semibold text-slate-500 row-number">1</td>
+          <td class="px-3 py-2">
+            <input
+              type="text"
+              class="item-code w-full rounded-md border border-slate-300 px-2.5 py-2 text-xs sm:text-sm text-slate-900 focus:border-amber-500 outline-none"
+              placeholder="cth. A0101"
+              value="${escapeHtml(item.itemCode || '')}"
+            />
+          </td>
+          <td class="px-3 py-2">
+            <input
+              type="text"
+              class="item-name w-full rounded-md border border-slate-300 px-2.5 py-2 text-xs sm:text-sm text-slate-900 focus:border-amber-500 outline-none"
+              placeholder="Nama barang / spesifikasi"
+              value="${escapeHtml(item.namaBarang || '')}"
+            />
+          </td>
+          <td class="px-3 py-2">
+            <input
+              type="number"
+              step="any"
+              min="0"
+              class="item-qty w-full rounded-md border border-slate-300 px-2.5 py-2 text-xs sm:text-sm text-slate-900 focus:border-amber-500 outline-none"
+              placeholder="0"
+              value="${item.qtyDatang !== undefined && item.qtyDatang !== null ? escapeHtml(item.qtyDatang) : ''}"
+            />
+          </td>
+          <td class="px-3 py-2">
+            <input
+              type="text"
+              class="item-unit w-full rounded-md border border-slate-300 px-2.5 py-2 text-xs sm:text-sm text-slate-900 focus:border-amber-500 outline-none"
+              placeholder="PCS / SET / KG"
+              value="${escapeHtml(item.satuan || 'PCS')}"
+            />
+          </td>
+          <td class="px-3 py-2">
+            <input
+              type="text"
+              class="item-remarks w-full rounded-md border border-slate-300 px-2.5 py-2 text-xs sm:text-sm text-slate-900 focus:border-amber-500 outline-none"
+              placeholder="Keterangan / catatan fisik"
+              value="${escapeHtml(item.remarks || '')}"
+            />
+          </td>
+          <td class="px-3 py-2 text-center">
+            <button
+              type="button"
+              class="btn-remove-row w-8 h-8 rounded-lg text-rose-600 hover:bg-rose-50 hover:text-rose-700 font-bold inline-flex items-center justify-center cursor-pointer"
+              title="Hapus baris"
+              aria-label="Hapus baris item"
+            >
+              ✕
+            </button>
+          </td>
+        `;
+
+        tr.querySelector('.item-qty').addEventListener('input', refreshItemRowNumbersAndTotals);
+        tr.querySelector('.btn-remove-row').addEventListener('click', () => {
+          const totalRows = dom.itemsTableBody.querySelectorAll('.item-row').length;
+          if (totalRows <= 1) {
+            // Kosongkan baris terakhir agar form selalu punya minimal 1 baris siap isi
+            tr.querySelector('.item-code').value = '';
+            tr.querySelector('.item-name').value = '';
+            tr.querySelector('.item-qty').value = '';
+            tr.querySelector('.item-unit').value = 'PCS';
+            tr.querySelector('.item-remarks').value = '';
+            refreshItemRowNumbersAndTotals();
+            return;
+          }
+          tr.remove();
+          refreshItemRowNumbersAndTotals();
+        });
+
+        return tr;
+      }
+
+      function refreshItemRowNumbersAndTotals() {
+        const rows = Array.from(dom.itemsTableBody.querySelectorAll('.item-row'));
+        let sumQty = 0;
+
+        rows.forEach((row, idx) => {
+          const numCell = row.querySelector('.row-number');
+          if (numCell) numCell.textContent = String(idx + 1);
+          const qtyVal = parseFloat(row.querySelector('.item-qty')?.value);
+          if (!Number.isNaN(qtyVal) && qtyVal > 0) {
+            sumQty += qtyVal;
+          }
+        });
+
+        dom.formTotalRows.textContent = String(rows.length);
+        dom.formTotalQty.textContent = formatNumber(sumQty);
+      }
+
+      function setFormItems(itemsArray) {
+        dom.itemsTableBody.innerHTML = '';
+        const list = Array.isArray(itemsArray) && itemsArray.length > 0 ? itemsArray : [{}];
+        list.forEach((item) => {
+          dom.itemsTableBody.appendChild(createItemRowElement(item));
+        });
+        refreshItemRowNumbersAndTotals();
+      }
+
+      function getFormItems() {
+        const rows = Array.from(dom.itemsTableBody.querySelectorAll('.item-row'));
+        return rows
+          .map((row) => ({
+            itemCode: row.querySelector('.item-code')?.value.trim() || '',
+            namaBarang: row.querySelector('.item-name')?.value.trim() || '',
+            qtyDatang: parseFloat(row.querySelector('.item-qty')?.value) || 0,
+            satuan: row.querySelector('.item-unit')?.value.trim() || 'PCS',
+            remarks: row.querySelector('.item-remarks')?.value.trim() || ''
+          }))
+          .filter((it) => it.namaBarang !== '' || it.itemCode !== '' || it.qtyDatang > 0 || it.remarks !== '');
+      }
+
+      function resetFormToDefault() {
+        dom.incomingForm.reset();
+        dom.fieldTanggalDatang.value = getTodayISO();
+        dom.fieldStatus.value = 'Lengkap';
+        setFormItems([
+          { itemCode: '', namaBarang: '', qtyDatang: '', satuan: 'PCS', remarks: '' }
+        ]);
+      }
+
+      // =====================================================================
+      // POPULATE FORM DARI DATA TERSTRUKTUR (AI ATAU SAMPLE DOC)
+      // =====================================================================
+      function populateFormFromExtractedData(data) {
+        if (!data || typeof data !== 'object') return;
+
+        if (data.tanggalDatang) {
+          // Validasi format YYYY-MM-DD
+          const dateMatch = String(data.tanggalDatang).match(/^\d{4}-\d{2}-\d{2}$/);
+          if (dateMatch) {
+            dom.fieldTanggalDatang.value = data.tanggalDatang;
+          }
+        }
+        if (data.noTtb) dom.fieldNoTtb.value = String(data.noTtb).trim();
+        if (data.noPo) dom.fieldNoPo.value = String(data.noPo).trim();
+        if (data.noSj) dom.fieldNoSj.value = String(data.noSj).trim();
+        if (data.supplier) dom.fieldSupplier.value = String(data.supplier).trim();
+        if (data.project) dom.fieldProject.value = String(data.project).trim();
+        if (data.penerima) dom.fieldPenerima.value = String(data.penerima).trim();
+
+        const allowedStatus = ['Lengkap', 'Parsial', 'Cek Fisik'];
+        if (data.status && allowedStatus.includes(data.status)) {
+          dom.fieldStatus.value = data.status;
+        }
+
+        if (Array.isArray(data.items) && data.items.length > 0) {
+          setFormItems(data.items);
+        }
+      }
+
+      // =====================================================================
+      // SAMPLE DOC AUTOFILL (PENGUJIAN CEPAT TANPA FOTO / API KEY)
+      // =====================================================================
+      function runSampleDocAutofill() {
+        const samplePayload = {
+          tanggalDatang: getTodayISO(),
+          noTtb: 'TTB-TWS/2026-12-019',
+          noPo: 'PO-2904 / SPB-2026-119',
+          noSj: 'SJ-GDI-7721',
+          supplier: 'PT GIKEN DYNAMIKA INDONESIA',
+          project: '10169 - FRP 18 M3 CILEGON',
+          penerima: 'Ilham Ghiffari',
+          status: 'Parsial',
+          items: [
+            {
+              itemCode: 'F0112',
+              namaBarang: 'PUMP CENTRIFUGAL STAINLESS STEEL 3HP 380V',
+              qtyDatang: 2,
+              satuan: 'UNIT',
+              remarks: 'Unit pompa tiba lengkap dengan manual book'
+            },
+            {
+              itemCode: 'F0118',
+              namaBarang: 'PRESSURE GAUGE GLYCERIN 0-10 BAR 1/4" NPT',
+              qtyDatang: 6,
+              satuan: 'PCS',
+              remarks: 'Sisa 4 pcs menyusul minggu depan'
+            },
+            {
+              itemCode: 'G0045',
+              namaBarang: 'SEALANT SILICONE NETRAL CLEAR 300ML',
+              qtyDatang: 24,
+              satuan: 'BOTOL',
+              remarks: 'Dalam kondisi segel utuh'
+            }
+          ]
+        };
+
+        populateFormFromExtractedData(samplePayload);
+        setAiStatusBox(
+          '<strong>Sample Doc Autofill berhasil diterapkan.</strong> Silakan periksa atau sesuaikan field form sebelum menyimpannya ke Daily Incoming Log.',
+          'success'
+        );
+        showToast('Sample Doc Autofill terpasang ke form.', 'success');
+      }
+
+      // =====================================================================
+      // FOTO / KAMERA & KOMPRESI RINGAN
+      // =====================================================================
+      function handleSelectedImageFile(file) {
+        if (!file) return;
+        if (!file.type || !file.type.startsWith('image/')) {
+          showToast('Harap pilih file gambar (JPG, PNG, WEBP, dll).', 'error');
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const rawDataUrl = event.target?.result;
+          if (!rawDataUrl) return;
+
+          // Kompresi ringan menggunakan canvas agar ukuran base64 efisien saat dikirim ke Gemini
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const maxSide = 1400;
+              let width = img.width;
+              let height = img.height;
+
+              if (width > maxSide || height > maxSide) {
+                if (width >= height) {
+                  height = Math.round((height * maxSide) / width);
+                  width = maxSide;
+                } else {
+                  width = Math.round((width * maxSide) / height);
+                  height = maxSide;
+                }
+              }
+
+              const canvas = document.createElement('canvas');
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, width, height);
+
+              const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+              const base64Part = compressedDataUrl.split(',')[1] || '';
+
+              state.photoBase64 = base64Part;
+              state.photoMimeType = 'image/jpeg';
+              state.photoName = file.name || 'dokumen-kedatangan.jpg';
+
+              dom.imagePreview.src = compressedDataUrl;
+              const kbSize = Math.round((base64Part.length * 3) / 4 / 1024);
+              dom.imageFileMeta.textContent = `${state.photoName} (~${kbSize} KB)`;
+              dom.uploadPlaceholder.classList.add('hidden');
+              dom.imagePreviewWrapper.classList.remove('hidden');
+              hideAiStatusBox();
+              showToast('Foto siap diproses AI Autofill.', 'info');
+            } catch (err) {
+              // Fallback tanpa kompresi jika canvas gagal
+              const base64Part = String(rawDataUrl).split(',')[1] || '';
+              state.photoBase64 = base64Part;
+              state.photoMimeType = file.type;
+              state.photoName = file.name || 'dokumen-kedatangan.jpg';
+              dom.imagePreview.src = rawDataUrl;
+              dom.imageFileMeta.textContent = state.photoName;
+              dom.uploadPlaceholder.classList.add('hidden');
+              dom.imagePreviewWrapper.classList.remove('hidden');
+            }
+          };
+          img.onerror = () => {
+            showToast('Gagal memuat preview gambar.', 'error');
+          };
+          img.src = rawDataUrl;
+        };
+        reader.onerror = () => {
+          showToast('Gagal membaca file gambar.', 'error');
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function clearSelectedImage() {
+        state.photoBase64 = '';
+        state.photoMimeType = '';
+        state.photoName = '';
+        dom.cameraInput.value = '';
+        dom.galleryInput.value = '';
+        dom.imagePreview.src = '';
+        dom.imageFileMeta.textContent = '';
+        dom.imagePreviewWrapper.classList.add('hidden');
+        dom.uploadPlaceholder.classList.remove('hidden');
+      }
+
+      // =====================================================================
+      // GEMINI 2.5 FLASH VISION AUTOFILL
+      // =====================================================================
+      function setAnalyzingState(isLoading) {
+        state.isAnalyzing = isLoading;
+        dom.btnRunAiAutofill.disabled = isLoading;
+        dom.aiBtnIcon.textContent = isLoading ? '⏳' : '✨';
+        dom.aiBtnText.textContent = isLoading
+          ? 'Menganalisis Dokumen dengan Gemini...'
+          : 'Jalankan AI Autofill (Gemini 2.5 Flash)';
+      }
+
+      async function fetchWithBackoff(url, options, maxRetries = 3) {
+        let delayMs = 1000;
+        let lastError = null;
+
+        for (let attempt = 0; attempt <= maxRetries; attempt++) {
+          try {
+            const response = await fetch(url, options);
+            if (response.status === 429 || response.status >= 500) {
+              if (attempt < maxRetries) {
+                await new Promise((res) => setTimeout(res, delayMs));
+                delayMs *= 2;
+                continue;
+              }
+            }
+            return response;
+          } catch (err) {
+            lastError = err;
+            if (attempt < maxRetries) {
+              await new Promise((res) => setTimeout(res, delayMs));
+              delayMs *= 2;
+              continue;
+            }
+            throw lastError;
+          }
+        }
+      }
+
+      async function runGeminiVisionAutofill() {
+        if (!state.photoBase64) {
+          setAiStatusBox(
+            '<strong>Belum ada foto.</strong> Silakan ambil foto atau unggah gambar dokumen terlebih dahulu, atau klik <strong>Sample Doc Autofill</strong> untuk mencoba form.',
+            'warning'
+          );
+          showToast('Unggah atau ambil foto dokumen dulu ya.', 'warning');
+          return;
+        }
+
+        const apiKey = getEffectiveApiKey();
+        if (!apiKey) {
+          setAiStatusBox(
+            '<strong>Gemini API Key belum diatur.</strong> Klik tombol <strong>API Key AI</strong> di bagian atas untuk memasukkan key, atau lanjutkan pengisian manual / gunakan <strong>Sample Doc Autofill</strong>.',
+            'warning'
+          );
+          openApiKeyModal();
+          return;
+        }
+
+        setAnalyzingState(true);
+        setAiStatusBox('Sedang membaca teks & tabel barang pada foto menggunakan <strong>gemini-2.5-flash</strong>...', 'info');
+
+        const promptText = `Anda adalah asisten administrasi gudang & purchasing PT. Tiger Water Solutions di Cikarang.
+Ekstrak informasi kedatangan barang dari gambar dokumen (Surat Jalan, TTB, Delivery Order, Invoice/Packing List, atau label barang).
+Kembalikan HANYA objek JSON valid tanpa markdown fence (\`\`\`), dengan struktur persis berikut:
 {
-  "no_spb": "",
-  "tanggal_spb": "",
-  "proyek": "",
-  "no_project": "",
-  "kepada_yth": "",
-  "request_by": "",
-  "alamat_pengiriman": "",
-  "rev": "",
-  "status_ttd": "ringkasan siapa saja yang sudah tanda tangan vs belum",
+  "tanggalDatang": "YYYY-MM-DD",
+  "noTtb": "string",
+  "noPo": "string",
+  "noSj": "string",
+  "supplier": "string",
+  "project": "string",
+  "penerima": "string",
+  "status": "Lengkap" | "Parsial" | "Cek Fisik",
   "items": [
     {
-      "jenis_barang": "",
-      "dimensi": "",
-      "satuan": "",
-      "qty": 0,
-      "tonnase": "",
-      "target_datang": "",
-      "keterangan": ""
+      "itemCode": "string",
+      "namaBarang": "string",
+      "qtyDatang": number,
+      "satuan": "string",
+      "remarks": "string"
     }
   ]
 }
-Abaikan baris kosong di tabel barang dan baris TOTAL.`;
+Jika ada field yang tidak terlihat pada gambar, isi dengan string kosong "" atau 0 untuk qtyDatang. Jika status tidak jelas, gunakan "Lengkap".`;
 
-      const modelName = 'gemini-3.5-flash-lite';
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+        const payload = {
+          contents: [
+            {
+              role: 'user',
               parts: [
-                { text: prompt },
-                { inline_data: { mime_type: file.type || 'image/png', data: base64Data } }
+                { text: promptText },
+                {
+                  inline_data: {
+                    mime_type: state.photoMimeType || 'image/jpeg',
+                    data: state.photoBase64
+                  }
+                }
               ]
-            }],
-            generationConfig: { responseMimeType: "application/json" }
-          })
+            }
+          ],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: 'application/json'
+          }
+        };
+
+        try {
+          const response = await fetchWithBackoff(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (!response.ok) {
+            let errDetail = `HTTP ${response.status}`;
+            try {
+              const errJson = await response.json();
+              if (errJson?.error?.message) errDetail = errJson.error.message;
+            } catch (_) {
+              // Abaikan error parse body
+            }
+            throw new Error(errDetail);
+          }
+
+          const result = await response.json();
+          const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+
+          if (!rawText) {
+            throw new Error('Respons Gemini kosong atau tidak memuat teks hasil ekstraksi.');
+          }
+
+          // Bersihkan jika ada blok markdown
+          const cleanedJsonText = rawText
+            .replace(/^```json\s*/i, '')
+            .replace(/^```\s*/i, '')
+            .replace(/\s*```$/i, '')
+            .trim();
+
+          const extracted = JSON.parse(cleanedJsonText);
+          populateFormFromExtractedData(extracted);
+
+          const itemCount = Array.isArray(extracted.items) ? extracted.items.length : 0;
+          setAiStatusBox(
+            `<strong>AI Autofill selesai!</strong> ${itemCount} item berhasil diekstrak ke form. Periksa kembali data sebelum disimpan.`,
+            'success'
+          );
+          showToast('Data berhasil diisi otomatis oleh AI.', 'success');
+        } catch (error) {
+          const safeMsg = escapeHtml(error?.message || 'Terjadi kesalahan saat memanggil Gemini API.');
+          setAiStatusBox(
+            `<strong>AI Autofill gagal (${safeMsg}).</strong> Tidak perlu khawatir—Anda tetap bisa mengisi atau melengkapi form secara manual di sebelah kanan.`,
+            'error'
+          );
+          showToast('AI Autofill gagal, silakan isi manual.', 'error');
+        } finally {
+          setAnalyzingState(false);
         }
-      );
-
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error?.message || 'Gagal memanggil Gemini API');
-
-      const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-      const parsed = JSON.parse(rawText);
-
-      document.getElementById('spb-no').value = parsed.no_spb || '';
-      document.getElementById('spb-tanggal').value = parsed.tanggal_spb || '';
-      document.getElementById('spb-rev').value = parsed.rev || '';
-      document.getElementById('spb-proyek').value = parsed.proyek || '';
-      document.getElementById('spb-no-project').value = parsed.no_project || '';
-      document.getElementById('spb-kepada').value = parsed.kepada_yth || '';
-      document.getElementById('spb-request').value = parsed.request_by || '';
-      document.getElementById('spb-alamat').value = parsed.alamat_pengiriman || '';
-      document.getElementById('spb-ttd').value = parsed.status_ttd || '';
-
-      const container = document.getElementById('spb-items-container');
-      container.innerHTML = '';
-      if (Array.isArray(parsed.items) && parsed.items.length > 0) {
-        parsed.items.forEach(it => addSpbRow(it));
-      } else {
-        addSpbRow();
       }
 
-      statusEl.style.color = '#4ade80';
-      statusEl.textContent = `Berhasil membaca ${parsed.items?.length || 0} baris barang dari gambar SPB! Cek dulu sebelum simpan.`;
-    } catch (err) {
-      statusEl.style.color = '#f87171';
-      statusEl.textContent = 'Error scan AI: ' + err.message;
-    }
-  }
+      // =====================================================================
+      // SIMPAN RECORD KE DAILY INCOMING LOG
+      // =====================================================================
+      function handleSaveIncoming(event) {
+        event.preventDefault();
 
-  async function submitSpb() {
-    const no_spb = document.getElementById('spb-no').value.trim();
-    const statusEl = document.getElementById('spb-status');
-    const fotoFile = document.getElementById('spb-foto').files[0] || null;
+        const tanggalDatang = dom.fieldTanggalDatang.value.trim();
+        const noTtb = dom.fieldNoTtb.value.trim();
+        const noPo = dom.fieldNoPo.value.trim();
+        const noSj = dom.fieldNoSj.value.trim();
+        const supplier = dom.fieldSupplier.value.trim();
+        const project = dom.fieldProject.value.trim();
+        const penerima = dom.fieldPenerima.value.trim() || 'Ilham Ghiffari';
+        const status = dom.fieldStatus.value || 'Lengkap';
+        const items = getFormItems();
 
-    const rows = document.querySelectorAll('#spb-items-container .spb-row');
-    const items = [];
-    rows.forEach(r => {
-      const jenis_barang = r.querySelector('.spb-nama').value.trim();
-      if (jenis_barang) {
-        items.push({
-          jenis_barang,
-          dimensi: r.querySelector('.spb-dimensi').value.trim(),
-          satuan: r.querySelector('.spb-satuan').value.trim(),
-          qty: parseFloat(r.querySelector('.spb-qty').value) || 0,
-          target_datang: r.querySelector('.spb-target').value.trim(),
-          keterangan: r.querySelector('.spb-ket').value.trim()
+        if (!tanggalDatang || !noTtb || !supplier || !project) {
+          showToast('Lengkapi field wajib: Tanggal Datang, No. TTB, Supplier, dan Project.', 'error');
+          return;
+        }
+
+        if (items.length === 0) {
+          showToast('Minimal masukkan 1 baris item barang datang.', 'error');
+          return;
+        }
+
+        const newRecord = {
+          id: `rec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          tanggalDatang,
+          noTtb,
+          noPo,
+          noSj,
+          supplier,
+          project,
+          penerima,
+          status,
+          hasPhoto: Boolean(state.photoBase64),
+          photoName: state.photoName || '',
+          createdAt: new Date().toISOString(),
+          items
+        };
+
+        state.records.unshift(newRecord);
+        saveRecords(state.records);
+        updateKpis();
+
+        showToast(`Catatan ${noTtb} berhasil disimpan ke Daily Incoming Log.`, 'success');
+        resetFormToDefault();
+        clearSelectedImage();
+        hideAiStatusBox();
+        switchTab('report');
+      }
+
+      // =====================================================================
+      // TAB 2: FILTER, TABEL LOG, DETAIL & HAPUS
+      // =====================================================================
+      function syncFilterDropdownOptions() {
+        const currentProject = dom.filterProject.value;
+        const currentSupplier = dom.filterSupplier.value;
+
+        const projects = Array.from(
+          new Set(state.records.map((r) => (r.project || '').trim()).filter(Boolean))
+        ).sort((a, b) => a.localeCompare(b));
+
+        const suppliers = Array.from(
+          new Set(state.records.map((r) => (r.supplier || '').trim()).filter(Boolean))
+        ).sort((a, b) => a.localeCompare(b));
+
+        dom.filterProject.innerHTML = '<option value="">Semua Project</option>';
+        projects.forEach((proj) => {
+          const opt = document.createElement('option');
+          opt.value = proj;
+          opt.textContent = proj;
+          if (proj === currentProject) opt.selected = true;
+          dom.filterProject.appendChild(opt);
+        });
+
+        dom.filterSupplier.innerHTML = '<option value="">Semua Supplier</option>';
+        suppliers.forEach((sup) => {
+          const opt = document.createElement('option');
+          opt.value = sup;
+          opt.textContent = sup;
+          if (sup === currentSupplier) opt.selected = true;
+          dom.filterSupplier.appendChild(opt);
         });
       }
-    });
 
-    if (!no_spb || items.length === 0) {
-      statusEl.style.color = '#f87171';
-      statusEl.textContent = 'No SPB dan minimal 1 baris barang wajib diisi.';
-      return;
-    }
+      function getFilteredRecords() {
+        const dateVal = dom.filterDate.value.trim();
+        const projectVal = dom.filterProject.value.trim();
+        const supplierVal = dom.filterSupplier.value.trim();
+        const keywordVal = dom.filterSearch.value.trim().toLowerCase();
 
-    statusEl.style.color = '#60a5fa';
-    statusEl.textContent = 'Mengupload bukti gambar SPB & menyimpan rekap...';
+        return state.records.filter((rec) => {
+          if (dateVal && rec.tanggalDatang !== dateVal) return false;
+          if (projectVal && rec.project !== projectVal) return false;
+          if (supplierVal && rec.supplier !== supplierVal) return false;
 
-    try {
-      const fotoSpbUrl = await uploadPhoto(fotoFile, 'spb');
-      const header = {
-        no_spb,
-        tanggal_spb: document.getElementById('spb-tanggal').value.trim(),
-        proyek: document.getElementById('spb-proyek').value.trim(),
-        no_project: document.getElementById('spb-no-project').value.trim(),
-        kepada_yth: document.getElementById('spb-kepada').value.trim(),
-        request_by: document.getElementById('spb-request').value.trim(),
-        alamat_pengiriman: document.getElementById('spb-alamat').value.trim(),
-        rev: document.getElementById('spb-rev').value.trim(),
-        status_ttd: document.getElementById('spb-ttd').value.trim(),
-        foto_spb_url: fotoSpbUrl
-      };
+          if (keywordVal) {
+            const itemsText = (rec.items || [])
+              .map((it) => `${it.itemCode || ''} ${it.namaBarang || ''} ${it.remarks || ''}`)
+              .join(' ');
+            const haystack = `${rec.noTtb || ''} ${rec.noPo || ''} ${rec.noSj || ''} ${rec.supplier || ''} ${rec.project || ''} ${rec.penerima || ''} ${itemsText}`.toLowerCase();
+            if (!haystack.includes(keywordVal)) return false;
+          }
 
-      const payload = items.map(it => ({ ...header, ...it }));
-      const { error } = await db.from('spb_items').insert(payload);
-      if (error) throw error;
-
-      statusEl.style.color = '#4ade80';
-      statusEl.textContent = `Berhasil menyimpan ${payload.length} baris SPB (${no_spb})!`;
-    } catch (err) {
-      statusEl.style.color = '#f87171';
-      statusEl.textContent = 'Gagal menyimpan SPB: ' + err.message;
-    }
-  }
-
-  function getItemsData(containerId) {
-    const rows = document.querySelectorAll(`#${containerId} .item-row`);
-    const items = [];
-    rows.forEach(row => {
-      const nama = row.querySelector('.item-name').value.trim();
-      const qty = parseFloat(row.querySelector('.item-qty').value);
-      const fotoFile = row.querySelector('.item-photo').files[0] || null;
-      if (nama && !isNaN(qty)) {
-        items.push({ nama_barang: nama, qty: qty, fotoFile: fotoFile });
+          return true;
+        });
       }
-    });
-    return items;
-  }
 
-  async function submitInbound() {
-    const tanggal = document.getElementById('in-tanggal').value;
-    const supplier = document.getElementById('in-supplier').value.trim();
-    const sjFile = document.getElementById('in-sj-foto').files[0] || null;
-    const items = getItemsData('in-items-container');
-    const statusEl = document.getElementById('in-status');
+      function getStatusBadgeHtml(status) {
+        if (status === 'Lengkap') {
+          return '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">Lengkap</span>';
+        }
+        if (status === 'Parsial') {
+          return '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200">Parsial</span>';
+        }
+        return '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-100 text-sky-800 border border-sky-200">Cek Fisik</span>';
+      }
 
-    if (!tanggal || !supplier || items.length === 0) {
-      statusEl.style.color = '#f87171';
-      statusEl.textContent = 'Harap lengkapi tanggal, supplier, dan minimal 1 barang.';
-      return;
-    }
+      function renderReportTab() {
+        syncFilterDropdownOptions();
+        const filtered = getFilteredRecords();
 
-    statusEl.style.color = '#60a5fa';
-    statusEl.textContent = 'Mengompres foto, menyimpan ke database & mengirim ke Google Drive...';
+        let sumRows = 0;
+        let sumQty = 0;
+        filtered.forEach((rec) => {
+          const items = rec.items || [];
+          sumRows += items.length;
+          items.forEach((it) => {
+            sumQty += Number(it.qtyDatang) || 0;
+          });
+        });
 
-    try {
-      const sjBlob = sjFile ? await compressImage(sjFile) : null;
-      const itemsWithBlobs = await Promise.all(
-        items.map(async item => ({
-          ...item,
-          compressedBlob: item.fotoFile ? await compressImage(item.fotoFile) : null
-        }))
-      );
+        dom.reportSummaryText.textContent = `Menampilkan ${filtered.length} catatan dari ${state.records.length} total • ${sumRows} baris item • Total Qty: ${formatNumber(sumQty)}`;
 
-      const fotoSuratJalanUrl = await uploadPhoto(sjFile, 'inbound/surat-jalan', sjBlob);
-      const payload = await Promise.all(
-        itemsWithBlobs.map(async item => ({
-          tanggal,
-          supplier,
-          nama_barang: item.nama_barang,
-          qty: item.qty,
-          foto_surat_jalan: fotoSuratJalanUrl,
-          foto_url: await uploadPhoto(item.fotoFile, 'inbound/barang', item.compressedBlob)
-        }))
-      );
+        if (filtered.length === 0) {
+          dom.incomingLogTbody.innerHTML = `
+            <tr>
+              <td colspan="9" class="px-4 py-10 text-center text-slate-500 text-sm">
+                Tidak ada catatan kedatangan yang sesuai dengan filter saat ini.
+              </td>
+            </tr>
+          `;
+          return;
+        }
 
-      const { error } = await db.from('inbound_items').insert(payload);
-      if (error) throw error;
+        dom.incomingLogTbody.innerHTML = filtered
+          .map((rec) => {
+            const items = Array.isArray(rec.items) ? rec.items : [];
+            const itemCount = items.length;
+            const totalQty = items.reduce((acc, it) => acc + (Number(it.qtyDatang) || 0), 0);
+            const poSjText = [rec.noPo, rec.noSj].filter(Boolean).join(' / ') || '-';
 
-      const syncedDrive = await syncIncomingToDrive(tanggal, supplier, sjBlob, itemsWithBlobs);
+            return `
+              <tr class="hover:bg-slate-50/90 transition">
+                <td class="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">
+                  <div>${escapeHtml(rec.noTtb)}</div>
+                  ${rec.hasPhoto ? '<span class="text-[11px] text-amber-700 font-medium">📷 Ada Foto</span>' : ''}
+                </td>
+                <td class="px-4 py-3 text-slate-700 whitespace-nowrap">${escapeHtml(rec.tanggalDatang)}</td>
+                <td class="px-4 py-3 text-slate-700">${escapeHtml(poSjText)}</td>
+                <td class="px-4 py-3 text-slate-800 font-medium">${escapeHtml(rec.supplier)}</td>
+                <td class="px-4 py-3 text-slate-700">${escapeHtml(rec.project)}</td>
+                <td class="px-4 py-3 text-center font-semibold text-slate-800">${itemCount}</td>
+                <td class="px-4 py-3 text-right font-bold text-slate-900 whitespace-nowrap">${formatNumber(totalQty)}</td>
+                <td class="px-4 py-3 text-center whitespace-nowrap">${getStatusBadgeHtml(rec.status)}</td>
+                <td class="px-4 py-3 text-center whitespace-nowrap no-print">
+                  <div class="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-action="detail"
+                      data-id="${escapeHtml(rec.id)}"
+                      class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer"
+                    >
+                      Lihat Detail
+                    </button>
+                    <button
+                      type="button"
+                      data-action="delete"
+                      data-id="${escapeHtml(rec.id)}"
+                      class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer"
+                    >
+                      Hapus
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
 
-      statusEl.style.color = '#4ade80';
-      statusEl.textContent = syncedDrive
-        ? `Berhasil menyimpan ${payload.length} item & sinkron ke Google Drive (INCOMING)!`
-        : `Berhasil menyimpan ${payload.length} item kedatangan!`;
+      // =====================================================================
+      // MODAL DETAIL & HAPUS
+      // =====================================================================
+      function openDetailModal(recordId) {
+        const rec = state.records.find((r) => r.id === recordId);
+        if (!rec) return;
 
-      document.getElementById('in-supplier').value = '';
-      document.getElementById('in-sj-foto').value = '';
-      previewSingleImage(document.getElementById('in-sj-foto'), 'in-sj-preview');
-      document.getElementById('in-items-container').innerHTML = '';
-      addItemRow('in-items-container');
-    } catch (err) {
-      statusEl.style.color = '#f87171';
-      statusEl.textContent = 'Gagal menyimpan: ' + err.message;
-    }
-  }
+        dom.detailModalTitle.textContent = `${rec.noTtb} — ${rec.project}`;
+        const items = Array.isArray(rec.items) ? rec.items : [];
 
-  async function submitOutbound() {
-    const nama_project = document.getElementById('out-project').value.trim();
-    const tujuan_pengiriman = document.getElementById('out-tujuan').value.trim();
-    const sjFile = document.getElementById('out-sj-foto').files[0] || null;
-    const items = getItemsData('out-items-container');
-    const statusEl = document.getElementById('out-status');
+        const itemRowsHtml = items
+          .map(
+            (it, idx) => `
+              <tr>
+                <td class="px-3 py-2 text-xs text-slate-500">${idx + 1}</td>
+                <td class="px-3 py-2 text-xs font-mono text-slate-700">${escapeHtml(it.itemCode || '-')}</td>
+                <td class="px-3 py-2 text-xs sm:text-sm font-medium text-slate-900">${escapeHtml(it.namaBarang || '-')}</td>
+                <td class="px-3 py-2 text-xs sm:text-sm text-right font-bold text-slate-900">${formatNumber(it.qtyDatang)}</td>
+                <td class="px-3 py-2 text-xs text-slate-700">${escapeHtml(it.satuan || '-')}</td>
+                <td class="px-3 py-2 text-xs text-slate-600">${escapeHtml(it.remarks || '-')}</td>
+              </tr>
+            `
+          )
+          .join('');
 
-    if (!nama_project || !tujuan_pengiriman || items.length === 0) {
-      statusEl.style.color = '#f87171';
-      statusEl.textContent = 'Harap lengkapi nama project, tujuan, dan minimal 1 barang.';
-      return;
-    }
+        dom.detailModalBody.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <div>
+              <span class="text-[11px] uppercase font-semibold text-slate-400 block">Tanggal Datang</span>
+              <span class="font-semibold text-slate-900">${escapeHtml(rec.tanggalDatang)}</span>
+            </div>
+            <div>
+              <span class="text-[11px] uppercase font-semibold text-slate-400 block">No. PO / Ref SPB</span>
+              <span class="font-semibold text-slate-900">${escapeHtml(rec.noPo || '-')}</span>
+            </div>
+            <div>
+              <span class="text-[11px] uppercase font-semibold text-slate-400 block">No. Surat Jalan / DO</span>
+              <span class="font-semibold text-slate-900">${escapeHtml(rec.noSj || '-')}</span>
+            </div>
+            <div>
+              <span class="text-[11px] uppercase font-semibold text-slate-400 block">Supplier</span>
+              <span class="font-semibold text-slate-900">${escapeHtml(rec.supplier)}</span>
+            </div>
+            <div>
+              <span class="text-[11px] uppercase font-semibold text-slate-400 block">Penerima</span>
+              <span class="font-semibold text-slate-900">${escapeHtml(rec.penerima || '-')}</span>
+            </div>
+            <div>
+              <span class="text-[11px] uppercase font-semibold text-slate-400 block">Status Kedatangan</span>
+              <div class="mt-0.5">${getStatusBadgeHtml(rec.status)}</div>
+            </div>
+          </div>
 
-    statusEl.style.color = '#60a5fa';
-    statusEl.textContent = 'Mengupload foto & menyimpan data...';
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+              <thead class="bg-slate-100 text-slate-700 text-xs uppercase">
+                <tr>
+                  <th class="px-3 py-2 text-left">No</th>
+                  <th class="px-3 py-2 text-left">Item Code</th>
+                  <th class="px-3 py-2 text-left">Nama Barang</th>
+                  <th class="px-3 py-2 text-right">Qty Datang</th>
+                  <th class="px-3 py-2 text-left">Satuan</th>
+                  <th class="px-3 py-2 text-left">Remarks</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                ${itemRowsHtml}
+              </tbody>
+            </table>
+          </div>
+        `;
 
-    try {
-      const fotoSuratJalanUrl = await uploadPhoto(sjFile, 'outbound/surat-jalan');
-      const payload = await Promise.all(
-        items.map(async item => ({
-          nama_project,
-          tujuan_pengiriman,
-          nama_barang: item.nama_barang,
-          qty: item.qty,
-          foto_surat_jalan: fotoSuratJalanUrl,
-          foto_url: await uploadPhoto(item.fotoFile, 'outbound/barang')
-        }))
-      );
+        dom.detailModal.classList.remove('hidden');
+      }
 
-      const { error } = await db.from('outbound_items').insert(payload);
-      if (error) throw error;
+      function closeDetailModal() {
+        dom.detailModal.classList.add('hidden');
+      }
 
-      statusEl.style.color = '#4ade80';
-      statusEl.textContent = `Berhasil menyimpan ${payload.length} item output!`;
-      document.getElementById('out-project').value = '';
-      document.getElementById('out-tujuan').value = '';
-      document.getElementById('out-sj-foto').value = '';
-      previewSingleImage(document.getElementById('out-sj-foto'), 'out-sj-preview');
-      document.getElementById('out-items-container').innerHTML = '';
-      addItemRow('out-items-container');
-    } catch (err) {
-      statusEl.style.color = '#f87171';
-      statusEl.textContent = 'Gagal menyimpan: ' + err.message;
-    }
-  }
+      function openDeleteModal(recordId) {
+        const rec = state.records.find((r) => r.id === recordId);
+        if (!rec) return;
+        state.pendingDeleteId = recordId;
+        dom.deleteModalDesc.textContent = `Hapus catatan ${rec.noTtb} (${rec.supplier} - ${rec.project})? Tindakan ini tidak bisa dibatalkan.`;
+        dom.deleteModal.classList.remove('hidden');
+      }
 
-  async function exportExcel(tableName, fileNamePrefix) {
-    const { data, error } = await db.from(tableName).select('*').order('id', { ascending: true });
-    if (error) { alert('Gagal mengambil data: ' + error.message); return; }
-    if (!data || data.length === 0) { alert('Belum ada data untuk diunduh.'); return; }
+      function closeDeleteModal() {
+        state.pendingDeleteId = null;
+        dom.deleteModal.classList.add('hidden');
+      }
 
-    const worksheet = XLSX.utils.json_to_sheet(data);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Data");
-    const today = new Date().toISOString().slice(0, 10);
-    XLSX.writeFile(workbook, `${fileNamePrefix}_${today}.xlsx`);
-  }
-</script>
+      function confirmDeleteRecord() {
+        if (!state.pendingDeleteId) return;
+        const targetId = state.pendingDeleteId;
+        state.records = state.records.filter((r) => r.id !== targetId);
+        saveRecords(state.records);
+        updateKpis();
+        renderReportTab();
+        closeDeleteModal();
+        showToast('Catatan kedatangan telah dihapus.', 'info');
+      }
 
+      // =====================================================================
+      // EXPORT CSV & EXCEL (.XLS COMPATIBLE) & PRINT
+      // =====================================================================
+      function buildFlatRows(recordsList) {
+        const rows = [];
+        recordsList.forEach((rec) => {
+          const items = Array.isArray(rec.items) && rec.items.length > 0 ? rec.items : [{}];
+          items.forEach((it, index) => {
+            rows.push({
+              tanggalDatang: rec.tanggalDatang || '',
+              noTtb: rec.noTtb || '',
+              noPo: rec.noPo || '',
+              noSj: rec.noSj || '',
+              supplier: rec.supplier || '',
+              project: rec.project || '',
+              penerima: rec.penerima || '',
+              status: rec.status || '',
+              noItem: index + 1,
+              itemCode: it.itemCode || '',
+              namaBarang: it.namaBarang || '',
+              qtyDatang: Number(it.qtyDatang) || 0,
+              satuan: it.satuan || '',
+              remarks: it.remarks || ''
+            });
+          });
+        });
+        return rows;
+      }
+
+      function csvEscape(val) {
+        const str = String(val ?? '');
+        const escaped = str.replace(/"/g, '""');
+        return `"${escaped}"`;
+      }
+
+      function downloadFile(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function exportToCsv(useFiltered = false) {
+        const sourceRecords = useFiltered ? getFilteredRecords() : state.records;
+        const flatRows = buildFlatRows(sourceRecords);
+
+        if (flatRows.length === 0) {
+          showToast('Tidak ada data untuk di-export.', 'warning');
+          return;
+        }
+
+        const headers = [
+          'Tanggal Datang',
+          'No. TTB',
+          'No. PO / Ref SPB',
+          'No. Surat Jalan / DO',
+          'Supplier',
+          'Project',
+          'Penerima',
+          'Status Kedatangan',
+          'No. Item',
+          'Item Code',
+          'Nama Barang',
+          'Qty Datang',
+          'Satuan',
+          'Remarks'
+        ];
+
+        const lines = [
+          headers.map(csvEscape).join(','),
+          ...flatRows.map((r) =>
+            [
+              r.tanggalDatang,
+              r.noTtb,
+              r.noPo,
+              r.noSj,
+              r.supplier,
+              r.project,
+              r.penerima,
+              r.status,
+              r.noItem,
+              r.itemCode,
+              r.namaBarang,
+              r.qtyDatang,
+              r.satuan,
+              r.remarks
+            ]
+              .map(csvEscape)
+              .join(',')
+          )
+        ];
+
+        // Tambahkan UTF-8 BOM agar karakter Indonesia & angka rapi saat dibuka di Excel
+        const csvContent = '\uFEFF' + lines.join('\r\n');
+        const suffix = useFiltered ? 'filtered' : 'all';
+        downloadFile(csvContent, `TWS_Daily_Incoming_${suffix}_${getTodayISO()}.csv`, 'text/csv;charset=utf-8;');
+        showToast('File CSV berhasil diunduh.', 'success');
+      }
+
+      function exportToExcelXls() {
+        const flatRows = buildFlatRows(state.records);
+        if (flatRows.length === 0) {
+          showToast('Tidak ada data untuk di-export ke Excel.', 'warning');
+          return;
+        }
+
+        const headers = [
+          'Tanggal Datang',
+          'No. TTB',
+          'No. PO / Ref SPB',
+          'No. Surat Jalan / DO',
+          'Supplier',
+          'Project',
+          'Penerima',
+          'Status Kedatangan',
+          'No. Item',
+          'Item Code',
+          'Nama Barang',
+          'Qty Datang',
+          'Satuan',
+          'Remarks'
+        ];
+
+        const tableHtmlRows = flatRows
+          .map(
+            (r) => `
+              <tr>
+                <td>${escapeHtml(r.tanggalDatang)}</td>
+                <td>${escapeHtml(r.noTtb)}</td>
+                <td>${escapeHtml(r.noPo)}</td>
+                <td>${escapeHtml(r.noSj)}</td>
+                <td>${escapeHtml(r.supplier)}</td>
+                <td>${escapeHtml(r.project)}</td>
+                <td>${escapeHtml(r.penerima)}</td>
+                <td>${escapeHtml(r.status)}</td>
+                <td>${r.noItem}</td>
+                <td>${escapeHtml(r.itemCode)}</td>
+                <td>${escapeHtml(r.namaBarang)}</td>
+                <td>${r.qtyDatang}</td>
+                <td>${escapeHtml(r.satuan)}</td>
+                <td>${escapeHtml(r.remarks)}</td>
+              </tr>
+            `
+          )
+          .join('');
+
+        const xlsDocument = `
+          <html xmlns:o="urn:schemas-microsoft-com:office:office"
+                xmlns:x="urn:schemas-microsoft-com:office:excel"
+                xmlns="http://www.w3.org/TR/REC-html40">
+          <head>
+            <meta charset="UTF-8" />
+            <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>
+              <x:Name>Daily Incoming TWS</x:Name>
+              <x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
+            </x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
+          </head>
+          <body>
+            <table border="1">
+              <thead>
+                <tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr>
+              </thead>
+              <tbody>${tableHtmlRows}</tbody>
+            </table>
+          </body>
+          </html>
+        `;
+
+        downloadFile(xlsDocument, `TWS_Daily_Incoming_${getTodayISO()}.xls`, 'application/vnd.ms-excel;charset=utf-8;');
+        showToast('File Excel (.xls) berhasil diunduh.', 'success');
+      }
+
+      function triggerPrintReport() {
+        dom.printMetaInfo.textContent = `Lokasi: Cikarang • Tanggal Report: ${getTodayISO()} • Dicetak: ${new Date().toLocaleString('id-ID')}`;
+        // Pastikan tab report tampil saat cetak agar tabel log ikut tercetak rapi
+        if (state.activeTab !== 'report') {
+          switchTab('report');
+          setTimeout(() => window.print(), 120);
+        } else {
+          window.print();
+        }
+      }
+
+      // =====================================================================
+      // MODAL GEMINI API KEY
+      // =====================================================================
+      function openApiKeyModal() {
+        dom.inputGeminiApiKey.value = getEffectiveApiKey();
+        dom.apiKeyModal.classList.remove('hidden');
+        dom.inputGeminiApiKey.focus();
+      }
+
+      function closeApiKeyModal() {
+        dom.apiKeyModal.classList.add('hidden');
+      }
+
+      function saveApiKeyFromModal() {
+        const val = dom.inputGeminiApiKey.value.trim();
+        try {
+          if (val) {
+            localStorage.setItem(STORAGE_KEYS.API_KEY, val);
+            showToast('Gemini API Key disimpan di browser.', 'success');
+          } else {
+            localStorage.removeItem(STORAGE_KEYS.API_KEY);
+            showToast('Gemini API Key dikosongkan.', 'info');
+          }
+        } catch (err) {
+          showToast('Tidak dapat menyimpan API Key ke LocalStorage.', 'error');
+        }
+        updateApiKeyBadge();
+        closeApiKeyModal();
+      }
+
+      function clearApiKeyFromModal() {
+        dom.inputGeminiApiKey.value = '';
+        try {
+          localStorage.removeItem(STORAGE_KEYS.API_KEY);
+        } catch (_) {}
+        updateApiKeyBadge();
+        closeApiKeyModal();
+        showToast('Gemini API Key dihapus.', 'info');
+      }
+
+      // =====================================================================
+      // BINDING EVENT LISTENERS
+      // =====================================================================
+      function bindEvents() {
+        // Tab navigation
+        dom.tabBtnRecord.addEventListener('click', () => switchTab('record'));
+        dom.tabBtnReport.addEventListener('click', () => switchTab('report'));
+
+        // Camera & file upload
+        dom.btnTriggerCamera.addEventListener('click', () => dom.cameraInput.click());
+        dom.btnTriggerGallery.addEventListener('click', () => dom.galleryInput.click());
+
+        dom.cameraInput.addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (file) handleSelectedImageFile(file);
+        });
+
+        dom.galleryInput.addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (file) handleSelectedImageFile(file);
+        });
+
+        dom.btnClearImage.addEventListener('click', () => {
+          clearSelectedImage();
+          hideAiStatusBox();
+        });
+
+        // Drag & drop
+        ['dragenter', 'dragover'].forEach((evtName) => {
+          dom.dropzoneArea.addEventListener(evtName, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dom.dropzoneArea.classList.add('border-amber-500', 'bg-amber-50/50');
+          });
+        });
+
+        ['dragleave', 'drop'].forEach((evtName) => {
+          dom.dropzoneArea.addEventListener(evtName, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dom.dropzoneArea.classList.remove('border-amber-500', 'bg-amber-50/50');
+          });
+        });
+
+        dom.dropzoneArea.addEventListener('drop', (e) => {
+          const file = e.dataTransfer?.files?.[0];
+          if (file) handleSelectedImageFile(file);
+        });
+
+        // AI Autofill & Sample Doc
+        dom.btnRunAiAutofill.addEventListener('click', runGeminiVisionAutofill);
+        dom.btnSampleDoc.addEventListener('click', runSampleDocAutofill);
+
+        dom.btnResetForm.addEventListener('click', () => {
+          resetFormToDefault();
+          hideAiStatusBox();
+          showToast('Form direset ke pengaturan awal.', 'info');
+        });
+
+        // Dynamic item rows & submit
+        dom.btnAddItemRow.addEventListener('click', () => {
+          dom.itemsTableBody.appendChild(createItemRowElement({ satuan: 'PCS' }));
+          refreshItemRowNumbersAndTotals();
+        });
+
+        dom.incomingForm.addEventListener('submit', handleSaveIncoming);
+
+        // Filters
+        [dom.filterDate, dom.filterProject, dom.filterSupplier, dom.filterSearch].forEach((el) => {
+          el.addEventListener('input', renderReportTab);
+          el.addEventListener('change', renderReportTab);
+        });
+
+        dom.btnResetFilters.addEventListener('click', () => {
+          dom.filterDate.value = '';
+          dom.filterProject.value = '';
+          dom.filterSupplier.value = '';
+          dom.filterSearch.value = '';
+          renderReportTab();
+        });
+
+        // Table action delegation (Lihat Detail / Hapus)
+        dom.incomingLogTbody.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const action = btn.getAttribute('data-action');
+          const id = btn.getAttribute('data-id');
+          if (action === 'detail') openDetailModal(id);
+          if (action === 'delete') openDeleteModal(id);
+        });
+
+        // Detail modal events
+        dom.btnCloseDetailModal.addEventListener('click', closeDetailModal);
+        dom.btnCloseDetailModalBottom.addEventListener('click', closeDetailModal);
+        dom.detailModal.addEventListener('click', (e) => {
+          if (e.target === dom.detailModal) closeDetailModal();
+        });
+
+        // Delete modal events
+        dom.btnCancelDelete.addEventListener('click', closeDeleteModal);
+        dom.btnConfirmDelete.addEventListener('click', confirmDeleteRecord);
+        dom.deleteModal.addEventListener('click', (e) => {
+          if (e.target === dom.deleteModal) closeDeleteModal();
+        });
+
+        // API key modal events
+        dom.btnOpenApiModal.addEventListener('click', openApiKeyModal);
+        dom.btnCloseApiModal.addEventListener('click', closeApiKeyModal);
+        dom.btnCancelApiModal.addEventListener('click', closeApiKeyModal);
+        dom.btnSaveApiKey.addEventListener('click', saveApiKeyFromModal);
+        dom.btnClearApiKey.addEventListener('click', clearApiKeyFromModal);
+        dom.apiKeyModal.addEventListener('click', (e) => {
+          if (e.target === dom.apiKeyModal) closeApiKeyModal();
+        });
+
+        // Export & print
+        dom.btnExportCsv.addEventListener('click', () => exportToCsv(false));
+        dom.btnReportCsv.addEventListener('click', () => exportToCsv(true));
+        dom.btnExportExcel.addEventListener('click', exportToExcelXls);
+        dom.btnPrintReport.addEventListener('click', triggerPrintReport);
+        dom.btnReportPrint.addEventListener('click', triggerPrintReport);
+
+        // Escape key menutup modal aktif
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            closeDetailModal();
+            closeDeleteModal();
+            closeApiKeyModal();
+          }
+        });
+      }
+
+      // =====================================================================
+      // INISIALISASI APLIKASI
+      // =====================================================================
+      function init() {
+        state.records = loadRecords();
+        updateApiKeyBadge();
+        resetFormToDefault();
+        updateKpis();
+        renderReportTab();
+        bindEvents();
+      }
+
+      document.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
 </body>
 </html>
